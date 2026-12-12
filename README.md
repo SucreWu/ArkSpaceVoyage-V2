@@ -2,7 +2,7 @@
 
 **一款以天文观测为依据的写实太空漫游与科普游戏。** 驾驶月舰从太阳系出发，前往银河系和河外星系的 36 个观测站。沿 12 条深空航线飞行，随时停船，换个角度拍下眼前的宇宙。
 
-**[下载 Android 试玩版](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v0.1.0/ArkSpaceVoyage-0.1.0-Android-arm64.apk)**　·　**[下载 UE 5.8 完整工程](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v0.1.0/ArkSpaceVoyage-0.1.0-UE5.8.zip)**　·　[36 站观测手册](#36-站观测手册)　·　[版本与校验值](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/tag/v0.1.0)
+**[下载 Android 完整版](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v0.1.0/ArkSpaceVoyage-0.1.0-Android-arm64.apk)**　·　**[下载 UE 5.8 完整工程](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v0.1.0/ArkSpaceVoyage-0.1.0-UE5.8.zip)**　·　[36 站观测手册](#36-站观测手册)　·　[版本与校验值](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/tag/v0.1.0)
 
 ![月舰驶向仙女座星系的旋臂，明亮的星系核在右前方](docs/screenshots/andromeda.webp)
 
@@ -24,11 +24,11 @@
 
 ## 开始漫游
 
-**手机试玩**　下载 APK 并在支持 ASTC 的 ARM64 Android 设备上安装。试玩版使用测试签名，已内置全部游戏数据。可用 `Get-FileHash ./ArkSpaceVoyage-0.1.0-Android-arm64.apk -Algorithm SHA256` 对照 [SHA-256 校验值](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v0.1.0/SHA256SUMS.txt)。
+**手机试玩**　下载 APK 并在支持 ASTC 的 ARM64 Android 设备上安装。这是本地 LayerClearPort 原版开发包（841,897,323 字节，约 802.90 MiB），使用测试签名，已内置全部游戏数据。可用 `Get-FileHash ./ArkSpaceVoyage-0.1.0-Android-arm64.apk -Algorithm SHA256` 对照 [SHA-256 校验值](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v0.1.0/SHA256SUMS.txt)。
 
 **第一次穿越**　进入河外星系，选中仙女座并关闭面板，点「穿越旋臂」。推动摇杆可接管驾驶，松手悬停，点「续飞」回到航线。不同天体的按钮名称随路线变化。拍照后可从相册回到当时的位置。
 
-**打开工程**　把 UE 工程包解压到空目录，进入 `ArkSpaceVoyage.uproject` 所在目录，[编译编辑器模块](#编译源码)后打开工程。包内含 10 张地图、网格、贴图、材质、动画及 15 份星表。无需 Blender 母版即可运行现有场景。
+**打开工程**　把 UE 工程包解压到空目录，进入 `ArkSpaceVoyage.uproject` 所在目录，[编译编辑器模块](#编译源码)后打开工程。包内含 10 张地图、网格、贴图、材质、动画及 15 份星表。保留原始 UE 资产及其导入记录，无需 Blender 母版即可运行现有场景。
 
 **只有源码时**　GitHub 的 Code → Download ZIP、自动生成的 Source code 和 `git clone` 均不包含运行资源。在 v0.1.0 源码根目录用 PowerShell 7 执行 `./Tools/GetGameContent.ps1`，脚本会下载对应的工程包、核对 SHA-256 并仅提取 `Content/Voyage`。已有工程包时，可用 `./Tools/GetGameContent.ps1 -Archive ../ArkSpaceVoyage-0.1.0-UE5.8.zip` 离线提取。脚本会保留已有资源并停止，避免覆盖你的修改。
 
@@ -135,7 +135,7 @@ $env:UE_ROOT = (Resolve-Path '../UE_5.8').Path
 
 ## 运行资源与工具
 
-所有工程内路径均相对包含 `ArkSpaceVoyage.uproject` 的目录。第一项由工程包提供，其余仅在重新制作资产时按需准备。请只使用已取得授权的资源。
+下表路径均相对包含 `ArkSpaceVoyage.uproject` 的目录。第一项由工程包提供，其余仅在重新制作资产时按需准备。请只使用已取得授权的资源。
 
 | 路径 | 用途 |
 | --- | --- |

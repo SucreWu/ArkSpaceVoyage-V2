@@ -20,7 +20,7 @@ if (!$Archive) {
     Invoke-WebRequest -Uri "$baseUrl/$fileName" -OutFile $Archive
 }
 $Archive = (Resolve-Path -LiteralPath $Archive).Path
-$expected = '2bd8cac6c91deaea91c9cc1a99fdf152d4615335eb1a9217329ddab7e8dca11f'
+$expected = 'bd604d76853afa90d2cf2e8eec656a6ad1fa0404f04dc6875f35fdd5665493b0'
 if ((Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ne $expected) {
     throw "工程包的 SHA-256 校验失败。请在 v0.1.0 发布页重新下载 $fileName。"
 }
