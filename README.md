@@ -1,8 +1,104 @@
 # 世代舰漫游 · ArkSpaceVoyage V2
 
-使用 Unreal Engine 5.8 和 C++ 开发的 Android 太空探索游戏。玩家可以在太阳系、银河系与河外星系的 36 个观测站间切换，驾驶月舰沿 12 条深空航线穿行，也可以接管航行、悬停取景，从相册回到拍摄时的位置。
+**一款以天文观测为依据的写实太空漫游与科普游戏。** 驾驶月舰从太阳系出发，前往银河系和河外星系的 36 个观测站。沿 12 条深空航线飞行，随时停船，换个角度拍下眼前的宇宙。
 
-**本仓库公开游戏源码、工程配置、美术生成脚本和验证工具。** 单独克隆可编译 Win64 编辑器模块。完整游戏运行和 Android 打包需要另备 `Content/Voyage`，仓库不包含关卡、二进制美术资源、原始模型、观测原图或预编译安装包。
+**[下载 Android 试玩版](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v0.1.0/ArkSpaceVoyage-0.1.0-Android-arm64.apk)**　·　**[下载 UE 5.8 完整工程](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v0.1.0/ArkSpaceVoyage-0.1.0-UE5.8.zip)**　·　[36 站观测手册](#36-站观测手册)　·　[版本与校验值](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/tag/v0.1.0)
+
+![月舰驶向仙女座星系的旋臂，明亮的星系核在右前方](docs/screenshots/andromeda.webp)
+
+*仙女座星系 M31 · 穿越旋臂*
+
+## 带着问题去飞
+
+核心玩法只有几步。选一站，飞近，观察，拍照。试着在全景里找到猎户座大星云最亮的区域，再飞向梯形四星，看看星光如何照亮周围的气体。换到涡状星系，从主星系的旋臂一路追到伴星系。拍完以后，打开下方对应的 NASA 观测图，比较照片里的结构和游戏中的视角。
+
+| 土星 · 掠过环面 | 涡状星系 · 飞向伴星系 |
+| :---: | :---: |
+| ![月舰沿土星环飞行](docs/screenshots/saturn.webp) | ![涡状星系主盘与左上方的伴星系](docs/screenshots/whirlpool.webp) |
+| **猎户座大星云 · 飞向梯形四星** | **蟹状星云 · 穿行星云丝束** |
+| ![月舰飞向猎户座大星云中心的年轻恒星](docs/screenshots/orion.webp) | ![蟹状星云内部的蓝色气体与丝状结构](docs/screenshots/crab.webp) |
+| **鹰状星云 · 创生之柱** | **人马座 A* · 黑洞与吸积流** |
+| ![从创生之柱旁飞过](docs/screenshots/pillars.webp) | ![游戏对银河系中心黑洞与发光物质的模拟](docs/screenshots/black-hole.webp) |
+
+以上均为 PC 上 UE 5.8 运行游戏时的实拍，隐藏了操作界面。[天文影像与数据署名](CREDITS.md)
+
+## 开始漫游
+
+**手机试玩**　下载 APK 并在支持 ASTC 的 ARM64 Android 设备上安装。试玩版使用测试签名，已内置全部游戏数据。可用 `Get-FileHash ./ArkSpaceVoyage-0.1.0-Android-arm64.apk -Algorithm SHA256` 对照 [SHA-256 校验值](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v0.1.0/SHA256SUMS.txt)。
+
+**第一次穿越**　进入河外星系，选中仙女座并关闭面板，点「穿越旋臂」。推动摇杆可接管驾驶，松手悬停，点「续飞」回到航线。不同天体的按钮名称随路线变化。拍照后可从相册回到当时的位置。
+
+**打开工程**　把 UE 工程包解压到空目录，进入 `ArkSpaceVoyage.uproject` 所在目录，[编译编辑器模块](#编译源码)后打开工程。包内含 10 张地图、网格、贴图、材质、动画及 15 份星表。无需 Blender 母版即可运行现有场景。
+
+**只有源码时**　GitHub 的 Code → Download ZIP、自动生成的 Source code 和 `git clone` 均不包含运行资源。在 v0.1.0 源码根目录用 PowerShell 7 执行 `./Tools/GetGameContent.ps1`，脚本会下载对应的工程包、核对 SHA-256 并仅提取 `Content/Voyage`。已有工程包时，可用 `./Tools/GetGameContent.ps1 -Archive ../ArkSpaceVoyage-0.1.0-UE5.8.zip` 离线提取。脚本会保留已有资源并停止，避免覆盖你的修改。
+
+## 36 站观测手册
+
+每站都附有一条 NASA 观测或研究链接。先看模型，再对照原图，试着找出同一个环缝、尘带或恒星团。下表按游戏中的三个航区排列，可展开查阅。
+
+**如何理解写实**　模型以观测影像、地形测绘和星表为依据。望远镜记录的波段有些超出了人眼所见，图像制作时会[把这些信号映射成可见颜色](https://science.nasa.gov/mission/webb/science-overview/science-explainers/how-are-webbs-full-color-images-made/)。游戏还为平面影像补出了纵深，并调整了距离、时间和舰体比例，便于飞行观察。黑洞附近的光流等效果含艺术推演。这里适合认识天体结构，不能用来测量真实距离、速度或推断肉眼所见的颜色。
+
+链接供观测对照。实际制作所用的 NASA、ESA、ESO、ALMA 等机构及研究者的资料、加工方式和许可见[完整署名](CREDITS.md)。
+
+<details>
+<summary><strong>太阳系 · 16 站</strong></summary>
+
+| 观测站 | NASA 观测参考 | 看图时试一试 |
+| --- | --- | --- |
+| S01 太阳 | [太阳动力学天文台 AIA](https://svs.gsfc.nasa.gov/5286) | 在画面右下方找耀斑，哪里最先变亮？ |
+| S02 水星 | [信使号增强色影像](https://science.nasa.gov/photojournal/colors-of-the-innermost-planet-view-1/) | 顺着浅色射纹往回找，能定位撞击坑吗？ |
+| S03 金星 | [水手 10 号云层影像](https://science.nasa.gov/photojournal/venus-from-mariner-10/) | 对比两幅图，哪些云带在增强对比度后才显眼？ |
+| S04 地球 | [Terra 卫星 MODIS](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/) | 对照有云和无云的地球，找出红海的轮廓。 |
+| S05 月球 | [月球勘测轨道器广角相机](https://science.nasa.gov/photojournal/nearside-spectacular/) | 暗色月海和明亮高地，哪里能数出更多撞击坑？ |
+| S06 火星 | [海盗号轨道器全球拼图](https://science.nasa.gov/photojournal/global-color-views-of-mars/) | 从北极冰盖向赤道看，寻找横贯地表的水手峡谷。 |
+| S07 木星 | [哈勃望远镜 2019 年影像](https://science.nasa.gov/asset/hubble/jupiter-2019/) | 沿着大红斑两侧的云带，看它们如何弯曲。 |
+| S08 木卫一 | [伽利略号 SSI 真彩色影像](https://science.nasa.gov/resource/global-image-of-io-true-color/) | 找一处深色火山口，看看周围的颜色如何变化。 |
+| S09 木卫二 | [伽利略号冰面拼图](https://science.nasa.gov/image-detail/pia19048-europa-stunning-surface/) | 沿一条暗色裂带追踪，数数它与几条裂带相交。 |
+| S10 土星 | [卡西尼号自然色全景](https://science.nasa.gov/photojournal/the-greatest-saturn-portrait-yet/) | 找出环缝和落在土星上的环影，它们有何不同？ |
+| S11 天王星 | [哈勃望远镜北极影像](https://science.nasa.gov/asset/hubble/uranus-2/) | 从明亮的北极区向低纬看，颜色怎样变化？ |
+| S12 海王星 | [旅行者 2 号整盘影像](https://science.nasa.gov/resource/neptune-full-disk-view/) | 找到大暗斑，看看亮白云团分布在哪一侧。 |
+| S13 海卫一 | [旅行者 2 号彩色拼图](https://science.nasa.gov/resource/global-color-mosaic-of-triton/) | 南极冰盖上的深色条纹，方向是否一致？ |
+| S14 土卫二 | [卡西尼号南极拼图](https://www.jpl.nasa.gov/images/pia11112-great-southern-land/) | 你能在南极找出四道近乎平行的虎纹裂缝吗？ |
+| S15 土卫六 | [卡西尼号窄角相机](https://www.jpl.nasa.gov/images/pia21890-a-last-look-at-titan/) | 对比自然色和增强色影像，哪张能看清地表？ |
+| S16 冥王星 | [新视野号 LORRI 与 Ralph](https://science.nasa.gov/resource/pluto-in-true-color/) | 找到明亮的心形区域，比较两半的颜色和纹理。 |
+
+</details>
+
+<details>
+<summary><strong>银河系 · 12 站</strong></summary>
+
+| 观测站 | NASA 观测参考 | 看图时试一试 |
+| --- | --- | --- |
+| G01 比邻星系统 | [哈勃 WFPC2 成像](https://science.nasa.gov/asset/hubble/proxima-centauri/) | 比邻星在照片里很亮，为什么肉眼却看不见它？ |
+| G02 天狼双星 | [哈勃双星影像](https://science.nasa.gov/asset/hubble/the-dog-star-sirius-and-its-tiny-companion/) | 在天狼星 A 左下方找找暗得多的白矮星 B。 |
+| G03 昴星团 M45 | [哈勃 IC 349 近景](https://science.nasa.gov/missions/hubble/ghostly-reflections-in-the-pleiades/) | 左下角的蓝色尘丝反射了哪颗恒星的光？ |
+| G04 猎户座大星云 M42 | [哈勃红外观测](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-42/) | 找出星云中心排列成梯形的四颗亮星。 |
+| G05 蟹状星云 M1 | [韦布近红外与中红外合成图](https://science.nasa.gov/asset/webb/crab-nebula-nircam-and-miri-image/) | 沿白色波纹向内找，中心的亮点就是脉冲星。 |
+| G06 环状星云 M57 | [韦布 MIRI 中红外观测](https://science.nasa.gov/asset/webb/ring-nebula-miri-image/) | 放大主环外缘，你能数出几道同心弧？ |
+| G07 武仙座球状星团 M13 | [哈勃星团核心影像](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-13/) | 从星团边缘移向中心，星点间距怎样变化？ |
+| G08 创生之柱和鹰状星云 M16 | [韦布 NIRCam 近红外观测](https://science.nasa.gov/asset/webb/pillars-of-creation-nircam-image/) | 在尘柱边缘找找呈红色光球状的新生恒星。 |
+| G09 马头星云 B33 | [韦布 NIRCam 近红外观测](https://science.nasa.gov/asset/webb/horsehead-nebula-nircam-image/) | 找找“马鬃”上方代表氢气的红色细丝。 |
+| G10 船底座 η 人像星云 | [哈勃双瓣星云影像](https://science.nasa.gov/asset/hubble/the-doomed-star-eta-carinae/) | 两瓣之间透出的光，和两瓣本身的颜色有何不同？ |
+| G11 金牛座 HL | [ALMA 毫米波观测](https://science.nasa.gov/image-article/apod-2014-november-10-the-protoplanetary-disk-of-hl-tauri-from-alma/) | 从盘心往外看，相邻暗环的间距一样吗？ |
+| G12 人马座 A* | [钱德拉、哈勃与 EHT 联合观测](https://www.nasa.gov/image-article/sagittarius-nasa-telescopes-support-event-horizon-telescope-studying-milky-ways-black-hole/) | 比较主图和亮环小图，哪张横跨约七光年？ |
+
+</details>
+
+<details>
+<summary><strong>河外星系与深场 · 8 站</strong></summary>
+
+| 观测站 | NASA 观测参考 | 看图时试一试 |
+| --- | --- | --- |
+| X01 仙女座星系 M31 | [哈勃全景拼图](https://science.nasa.gov/asset/hubble/hubble-m31-phatphast-mosaic/) | 从明亮的星系中心向外看，蓝色星团在哪里更密集？ |
+| X02 涡状星系 M51 与伴星系 | [哈勃双星系合影](https://science.nasa.gov/image-detail/hubble_the_whirlpool_galaxy_and_companion_galaxy_m51_apr_2005/) | 沿两条旋臂向外追踪，哪一条指向伴星系？ |
+| X03 针状星系 NGC 4565 | [哈勃侧视特写](https://science.nasa.gov/missions/hubble/hubble-sees-the-needle-galaxy-edge-on-and-up-close/) | 侧看星盘，找出遮住背景星光的暗色尘带。 |
+| X04 雪茄星系 M82 | [韦布与哈勃合成图](https://science.nasa.gov/asset/webb/m82-cigar-galaxy-webb-hubble/) | 从星盘上下两侧找出沙漏形外流，观察它的颜色变化。 |
+| X05 大麦哲伦云与蜘蛛星云 | [韦布近红外特写](https://science.nasa.gov/asset/webb/tarantula-nebula-nircam-image/) | 在蜘蛛星云的空腔里，能找到一簇蓝色的年轻恒星吗？ |
+| X06 触须星系 | [地面全景与哈勃特写](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-caldwell-catalog/caldwell-60-61/) | 在全景里追踪两条潮汐尾，再到特写里找出两个星系核。 |
+| X07 半人马座 A | [多波段对照图](https://science.nasa.gov/asset/webb/centaurus-a-in-different-wavelengths-hubble-spitzer-chandra-vla/) | 从可见光切换到哪两个波段，喷流最容易辨认？ |
+| X09 SMACS 0723 引力透镜星系团 | [韦布近红外深场](https://science.nasa.gov/asset/webb/webbs-first-deep-field-nircam-image/) | 找出中心亮星系两侧被引力透镜拉成弧形的背景星系。 |
+
+</details>
 
 ## 编译源码
 
@@ -39,7 +135,7 @@ $env:UE_ROOT = (Resolve-Path '../UE_5.8').Path
 
 ## 运行资源与工具
 
-所有工程内路径均相对包含 `ArkSpaceVoyage.uproject` 的目录。下表列出需自行准备的输入。请只使用已取得授权的资源。
+所有工程内路径均相对包含 `ArkSpaceVoyage.uproject` 的目录。第一项由工程包提供，其余仅在重新制作资产时按需准备。请只使用已取得授权的资源。
 
 | 路径 | 用途 |
 | --- | --- |
@@ -72,4 +168,4 @@ $env:UE_ROOT = (Resolve-Path '../UE_5.8').Path
 
 ## 许可证
 
-仓库代码采用 [Apache License 2.0](LICENSE)。Unreal Engine、外部工具及单独取得的美术和观测资料各自适用其许可条款。
+仓库代码采用 [Apache License 2.0](LICENSE)。UE 工程包中的模型、贴图、星表和观测资料有各自的使用条件，详见[素材与数据署名](CREDITS.md)。Unreal Engine 和外部工具适用各自的许可条款。
