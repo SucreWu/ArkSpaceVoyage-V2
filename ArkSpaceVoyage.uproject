@@ -1,0 +1,22 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.8",
+    "Category": "游戏",
+    "Description": "世代舰漫游，安卓深空勘察与摄影。",
+    "Modules": [
+        {
+            "Name": "ArkSpaceVoyage",
+            "Type": "Runtime",
+            "LoadingPhase": "Default"
+        }
+    ],
+    "Plugins": [
+        {
+            "Name": "ProceduralMeshComponent",
+            "Enabled": true
+        }
+    ],
+    "TargetPlatforms": [
+        "Android"
+    ]
+}
