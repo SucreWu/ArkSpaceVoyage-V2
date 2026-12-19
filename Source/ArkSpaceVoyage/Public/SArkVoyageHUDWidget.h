@@ -6,6 +6,7 @@
 #include "ArkVoyageTypes.h"
 
 class AArkVoyagePlayerController;
+class AArkCameraPawn;
 class SVerticalBox;
 
 class SArkVoyageHUDWidget : public SCompoundWidget
@@ -29,24 +30,37 @@ public:
 private:
     enum class EPanel { None, StarMap, Optics, Archive };
     void SetPanel(EPanel Panel);
-    float GetResponsiveScale() const;
+    void UpdateLayout(FVector2D LocalSize);
+    float GetResponsiveScale() const { return HudScale; }
+    float GetFixedScale() const { return 100.f / ButtonPercent; }
+    float GetPanelScale() const;
+    FMargin GetEdgeMargin() const { return EdgeMargin; }
+    FMargin GetToastMargin() const;
+    TSharedRef<SWidget> BuildSizePicker();
+    void SetButtonPercent(int32 Percent);
+    AArkCameraPawn* GetView() const;
+    TSharedRef<SWidget> BuildCabinHud();
+    TSharedRef<SWidget> BuildSuitAngles();
+    TSharedRef<SWidget> BuildCabinGuide();
 
-    TSharedRef<SWidget> BuildSectorPill(EArkSectorKind Sector, const FString& Label, float Width = 76.0f);
-    TSharedRef<SWidget> BuildStarMapMissionButton(EArkSectorKind Sector, const FString& Label, float Width = 118.0f);
-    TSharedRef<SWidget> BuildSolarBodyButton(EArkSolarBody Body, const FString& CustomLabel = FString(), float Width = 104.0f, float Height = 40.0f, int32 FontSize = 13);
-    TSharedRef<SWidget> BuildGalacticBodyButton(EArkGalacticBody Body, const FString& CustomLabel, float Width = 134.0f, float Height = 40.0f, int32 FontSize = 13);
-    TSharedRef<SWidget> BuildExtragalacticBodyButton(EArkExtragalacticBody Body, const FString& CustomLabel, float Width = 134.0f, float Height = 42.0f, int32 FontSize = 13);
-    TSharedRef<SWidget> BuildSolarRibbonPill(EArkSolarBody Body, const FString& ShortLabel, float Width = 62.0f);
-    TSharedRef<SWidget> BuildGalacticRibbonPill(EArkGalacticBody Body, const FString& ShortLabel, float Width = 54.0f);
-    TSharedRef<SWidget> BuildExtragalacticRibbonPill(EArkExtragalacticBody Body, const FString& ShortLabel, float Width = 68.0f);
+    TSharedRef<SWidget> BuildSectorPill(EArkSectorKind Sector, const FString& Label, float Width = 58.0f);
+    TSharedRef<SWidget> BuildStarMapMissionButton(EArkSectorKind Sector, const FString& Label, float Width = 108.0f);
+    TSharedRef<SWidget> BuildSolarBodyButton(EArkSolarBody Body, const FString& CustomLabel = FString(), float Width = 96.0f, float Height = 34.0f, int32 FontSize = 12);
+    TSharedRef<SWidget> BuildGalacticBodyButton(EArkGalacticBody Body, const FString& CustomLabel, float Width = 122.0f, float Height = 34.0f, int32 FontSize = 12);
+    TSharedRef<SWidget> BuildExtragalacticBodyButton(EArkExtragalacticBody Body, const FString& CustomLabel, float Width = 122.0f, float Height = 36.0f, int32 FontSize = 12);
+    TSharedRef<SWidget> BuildSolarRibbonPill(EArkSolarBody Body, const FString& ShortLabel, float Width = 50.0f);
+    TSharedRef<SWidget> BuildGalacticRibbonPill(EArkGalacticBody Body, const FString& ShortLabel, float Width = 46.0f);
+    TSharedRef<SWidget> BuildExtragalacticRibbonPill(EArkExtragalacticBody Body, const FString& ShortLabel, float Width = 56.0f);
     TSharedRef<SWidget> BuildActionButton(
         TAttribute<FText> LabelAttr,
         FOnClicked OnClick,
         TAttribute<FSlateColor> BgColor,
         TAttribute<FSlateColor> BorderColor,
-        float MinWidth = 84.0f,
-        float MinHeight = 48.0f,
-        int32 FontSize = 17);
+        float MinWidth = 72.0f,
+        float MinHeight = 36.0f,
+        int32 FontSize = 13,
+        FSimpleDelegate Pressed = {},
+        FSimpleDelegate Released = {});
     void RebuildArchiveList();
 
     FText GetTelemetryText() const;
@@ -100,10 +114,14 @@ private:
     FSlateColor GetShutterFlashColor() const;
     EVisibility GetShutterFlashVisibility() const;
 
+    int32 ButtonPercent = 100;
+    float HudScale = 1.f;
+    FMargin EdgeMargin = FMargin(0.f);
+    FVector2D Available = FVector2D::ZeroVector;
     TWeakObjectPtr<AArkVoyagePlayerController> OwnerController;
     TSharedPtr<SVerticalBox> ArchiveListBox;
     bool bCleanPhotoMode = false;
-    bool bRibbonExpanded = true;
+    bool bRibbonExpanded = false;
     bool bControlsExpanded = true;
     bool bStarMapDrawerOpen = false;
     int32 StarMapTabIndex = 0;

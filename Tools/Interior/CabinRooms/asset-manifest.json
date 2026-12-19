@@ -1,0 +1,1419 @@
+{
+  "schema_version": 1,
+  "art_direction_brief": "README.md",
+  "assets": [
+    {
+      "id": "T_CR_Sea",
+      "role": "悬海城弧形侧窗远景",
+      "path": "ArtSource/Blender/Interior/v019_Tide/T_SuspendedSea.png",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "dimensions": "1859x846",
+        "alpha": false,
+        "frames": 1,
+        "anchor": "UV",
+        "filtering": "多级纹理",
+        "移动端尺寸上限": 1024,
+        "sRGB": true
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "内置图像生成工具",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "弧面远景，未用于替代室内装备。",
+        "prompt_or_source_record": "自制悬海城海底天幕与城市，移除舱框和文字。"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "d0b896ef0d72f30a29c81889640a37b5478ccac943bb88cbc3d1988a416eeb00"
+      }
+    },
+    {
+      "id": "T_CR_Planet",
+      "role": "生态室和作战指挥室行星远景",
+      "path": "ArtSource/Blender/Interior/v019_Tide/T_OrbitalDawn.png",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "dimensions": "1860x846",
+        "alpha": false,
+        "frames": 1,
+        "anchor": "UV",
+        "filtering": "多级纹理",
+        "移动端尺寸上限": 1024,
+        "sRGB": true
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "内置图像生成工具",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "弧面远景，未用于替代室内装备。",
+        "prompt_or_source_record": "原创行星晨光，星幕与云层边缘，移除舱框与标记。"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "5303d4df33858935bd08370292101a7bce1b86913715c647e699238ba6d36ac3"
+      }
+    },
+    {
+      "id": "T_CR_Signal",
+      "role": "潮卫检修投影、监护、运动、轨道显示与门牌",
+      "path": "ArtSource/Blender/Interior/v019_Tide/T_RoomSignals.png",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "dimensions": "1024x1024",
+        "alpha": false,
+        "frames": 1,
+        "anchor": "UV",
+        "filtering": "多级纹理",
+        "移动端尺寸上限": 1024,
+        "sRGB": true
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Python 程序绘制",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "使用系统字体微软雅黑栅格化门牌，未包含字体文件。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/finish.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "2888b0ff541b3695f3d8dfcdcb658a1204e2b2e4a976778587bde815fa9800d3"
+      }
+    },
+    {
+      "id": "T_CR_Base",
+      "role": "舱体和设备底色",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Coating/export/model_base.png",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "dimensions": "2048x2048",
+        "alpha": false,
+        "frames": 1,
+        "anchor": "UV",
+        "filtering": "多级纹理",
+        "移动端尺寸上限": 1024,
+        "sRGB": true
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "ArmorPaint",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "本批共用材质色格。",
+        "prompt_or_source_record": "ArtSource/Blender/Interior/v019_Tide/Coating/model.arm"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "dca6efe210e5f4d21d126e7c91f8cb8bf1a4257efdd483fa5970bce685b7cc46"
+      }
+    },
+    {
+      "id": "T_CR_Normal",
+      "role": "舱内细微法线",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Coating/export/model_nor.png",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "dimensions": "2048x2048",
+        "alpha": true,
+        "frames": 1,
+        "anchor": "UV",
+        "filtering": "多级纹理",
+        "移动端尺寸上限": 1024,
+        "sRGB": false
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "ArmorPaint",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "本批共用材质色格。",
+        "prompt_or_source_record": "ArtSource/Blender/Interior/v019_Tide/Coating/model.arm"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "812713c1e4ac3085ab789f220e6867cf85bd727bc5694459b237d8462483eb27"
+      }
+    },
+    {
+      "id": "T_CR_ORM",
+      "role": "共用遮蔽、粗糙度与金属度",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Coating/export/model_orm.png",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "dimensions": "2048x2048",
+        "alpha": false,
+        "frames": 1,
+        "anchor": "UV",
+        "filtering": "多级纹理",
+        "移动端尺寸上限": 1024,
+        "sRGB": false
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "ArmorPaint",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "本批共用材质色格。",
+        "prompt_or_source_record": "ArtSource/Blender/Interior/v019_Tide/Coating/model.arm"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "3a5c4aa62a002c8d82f75b8ba36241b2e3ad98e0310f039d9051fc23426ad7b3"
+      }
+    },
+    {
+      "id": "T_CR_PotBase",
+      "role": "盆栽叶色与花盆",
+      "path": "ArtSource/Blender/Interior/v019_Tide/PlanterPaint/export/model_base.png",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "dimensions": "2048x2048",
+        "alpha": false,
+        "frames": 1,
+        "anchor": "UV",
+        "filtering": "多级纹理",
+        "移动端尺寸上限": 512,
+        "sRGB": true
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "ArmorPaint",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "Infinigen 盆栽派生，生成器仓库附 BSD 3-Clause 许可，见随附原文。",
+        "prompt_or_source_record": "ArtSource/Blender/Interior/v019_Tide/PlanterPaint/model.arm"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "6554d8e5931e1a9f4199dc62759d4c547a49223239cf26a13e2ee54b5dd0566e"
+      }
+    },
+    {
+      "id": "T_CR_PotNormal",
+      "role": "盆栽表面法线",
+      "path": "ArtSource/Blender/Interior/v019_Tide/PlanterPaint/export/model_nor.png",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "dimensions": "2048x2048",
+        "alpha": true,
+        "frames": 1,
+        "anchor": "UV",
+        "filtering": "多级纹理",
+        "移动端尺寸上限": 512,
+        "sRGB": false
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "ArmorPaint",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "Infinigen 盆栽派生，生成器仓库附 BSD 3-Clause 许可，见随附原文。",
+        "prompt_or_source_record": "ArtSource/Blender/Interior/v019_Tide/PlanterPaint/model.arm"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "b31a1a0ca5472e58d1f14a8acae178fd24f10f50d8c2261c4e36ab9d627598e1"
+      }
+    },
+    {
+      "id": "T_CR_PotORM",
+      "role": "盆栽遮蔽、粗糙度与金属度",
+      "path": "ArtSource/Blender/Interior/v019_Tide/PlanterPaint/export/model_orm.png",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "dimensions": "2048x2048",
+        "alpha": false,
+        "frames": 1,
+        "anchor": "UV",
+        "filtering": "多级纹理",
+        "移动端尺寸上限": 512,
+        "sRGB": false
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "ArmorPaint",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "Infinigen 盆栽派生，生成器仓库附 BSD 3-Clause 许可，见随附原文。",
+        "prompt_or_source_record": "ArtSource/Blender/Interior/v019_Tide/PlanterPaint/model.arm"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "1e617275fd6c3ecef7ee91085c24665c4f70173bae67203f0768f8bbb3828483"
+      }
+    },
+    {
+      "id": "SM_CR_Shell",
+      "role": "四间通用短舱骨架",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Shell.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 26020,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "7b678e6849b0890b3421bc69d2deccc77ddf805e44fc8e48586f68a75d2028f4"
+      }
+    },
+    {
+      "id": "SM_CR_Rig",
+      "role": "潮卫重型人形动力甲",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Rig.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 58886,
+        "材质": "Armor",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/tide.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "edd5deaf9c8ada15090911e4d73a9aadac860e29f06e8858bac01f06d3a141ce"
+      }
+    },
+    {
+      "id": "SM_CR_Turntable",
+      "role": "滑轨旋转检修托台",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Turntable.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 3104,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "87207640787073aaaa5c80ce148779a88b456749c382e29743ac1968a907d1aa"
+      }
+    },
+    {
+      "id": "SM_CR_Halo",
+      "role": "机甲扫描环",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Halo.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 744,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "12b36403e5c1f2bd3f83325a11e06ccb2602e9fed2f018c0d8c2c80066e0e0a0"
+      }
+    },
+    {
+      "id": "SM_CR_Suit",
+      "role": "机甲装配位和检修台",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Suit.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 22766,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "148e24e46eec4ad1dac074f59cabe673a9bb8e44b7ff2f9873daea3fcbdd475b"
+      }
+    },
+    {
+      "id": "SM_CR_Vista",
+      "role": "观测室座椅、舷窗与双筒镜",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Vista.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 35934,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "4e448590443dc13f0cd88e78aaa13358b6b4994b05ff7a87a40551f084f52d8f"
+      }
+    },
+    {
+      "id": "SM_CR_Bay",
+      "role": "三片悬海昼夜窗景",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Bay.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 264,
+        "材质": "Bay",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "90bcd399c8565535d18afcfcfdab03e73e90779ba6cfa2af7c60d9ae6871616d"
+      }
+    },
+    {
+      "id": "SM_CR_Tram",
+      "role": "悬轨列车",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Tram.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 4556,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "c8a1fa05420f7bd11da1b0832f1f372baa8df8c5c1869dc19c6c9ba910ee317e"
+      }
+    },
+    {
+      "id": "SM_CR_Med",
+      "role": "单床诊疗设备",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Med.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 24924,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "46a9d088cc4b46ffcb9e8c46be1a757f4336caa7e9f2c6401821aa9759dab001"
+      }
+    },
+    {
+      "id": "SM_CR_Scanner",
+      "role": "扫描拱",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Scanner.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 2356,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "893b8697b8811014d83040ebc6353706b7d481bd6ff445ad3ed8d4d91f04a2fc"
+      }
+    },
+    {
+      "id": "SM_CR_Gym",
+      "role": "健身器械",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Gym.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 31690,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "f86470231c3b17d2a47705e4d6147b54a4e235ebbcd81b42250267032d8203f5"
+      }
+    },
+    {
+      "id": "SM_CR_Belt",
+      "role": "跑台防滑带",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Belt.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 972,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "9b51fc067e45bb4d8af6414b4577f1f92ae57443513cdbccdf529009b6302525"
+      }
+    },
+    {
+      "id": "SM_CR_Command",
+      "role": "战术沙盘和双席",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Command.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 23526,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "aa266a9eddf75ff8568e2aad007090696b16d5a0af0acc1d4bd49492f5a6c876"
+      }
+    },
+    {
+      "id": "SM_CR_Globe",
+      "role": "旋转轨道球",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Globe.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 12584,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "240441925cab5757e60739b664f89b80825b1880ac42ef2df560f9fe539fe89e"
+      }
+    },
+    {
+      "id": "SM_CR_Rack",
+      "role": "三层水培架",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Rack.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 8184,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "dd0d61208ac4a56b82769bbde1d830dbc894828497cf031cbff510cc2c6ec970"
+      }
+    },
+    {
+      "id": "SM_CR_GateL",
+      "role": "隔离门左扇",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_GateL.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 2680,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "e4b0c8e8b80fd630a1cbd3c5379d143928e5184a828f0f3976257482811f43c5"
+      }
+    },
+    {
+      "id": "SM_CR_GateR",
+      "role": "隔离门右扇",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_GateR.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 2680,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "6e96309403f45e971ecb7923a46b45b167f5e2639d6d0fd8870af5f02bc50505"
+      }
+    },
+    {
+      "id": "SM_CR_Desk",
+      "role": "值班台",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Desk.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 2098,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "a27889113f9fbea0033a55670952538b9dac0fff040420167810fb5d81c9405c"
+      }
+    },
+    {
+      "id": "SM_CR_Annex",
+      "role": "值班室与生态室连续舱体",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Annex.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 110922,
+        "材质": "Finish",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "c9244834b8ebd3769f17a58477097174a95831ad7dd0d1b9783ad69edf9936c6"
+      }
+    },
+    {
+      "id": "SM_CR_Water",
+      "role": "天窗海面远景",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Water.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 24,
+        "材质": "Sea",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "8307d42d56542150066ae68f402168380c7944075311e7ea3a42ce3c66af1d20"
+      }
+    },
+    {
+      "id": "SM_CR_Sea",
+      "role": "悬海城侧窗背景弧面",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Sea.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 148,
+        "材质": "Sea",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "a3d7f6d6f29f144bfdd2c55a50dd4d69751156fcb5b398189fc203a2e3e44394"
+      }
+    },
+    {
+      "id": "SM_CR_Orbit",
+      "role": "指挥室背景弧面",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Orbit.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 148,
+        "材质": "Planet",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "ec124db0626ee639a7a055f1c3138fdc58c049983f5c85691bb8249b2f51cad7"
+      }
+    },
+    {
+      "id": "SM_CR_Planet",
+      "role": "生态室窗外地平线",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Planet.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 148,
+        "材质": "Planet",
+        "材质槽": 1,
+        "UV": 3,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "自制网格。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "f245791396acbc909b1a14fa7245a00780b0b9b415002e11462fdb69f4f778a2"
+      }
+    },
+    {
+      "id": "SM_CR_Pot",
+      "role": "盆栽",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Mesh/SM_CR_Pot.fbx",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "三角形": 2196,
+        "材质": "Pot",
+        "材质槽": 1,
+        "UV": 1,
+        "anchor": "装配.json 中的局部原点",
+        "scale": "建模用米，UE 用厘米",
+        "collision": "玩家分轴步进与阻挡范围"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "Blender 4.5.16 LTS",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "Infinigen 的 plant_pot_small_rand，种子 37，移动副本单独减面。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/build_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "248ab616cda78e746b752a314eabdc8301e3999aefafb78cdaf2e70eb5562e1d"
+      }
+    },
+    {
+      "id": "M_CR_Finish",
+      "role": "舱内设备与外壳",
+      "path": "Content/Voyage/Interior/CabinRooms/M_CR_Finish.uasset",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "材质": "不透明，自定义明暗",
+        "anchor": "网格 UV"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "UE 5.8.4",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "使用室内共用着色函数或弧面背景采样。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/import_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "f90fd558c1ba6cfdd53e8f3bb2d4606158a6191b7205a59dbd9bbb3e80445471"
+      }
+    },
+    {
+      "id": "M_CR_Pot",
+      "role": "盆栽",
+      "path": "Content/Voyage/Interior/CabinRooms/M_CR_Pot.uasset",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "材质": "不透明，自定义明暗",
+        "anchor": "网格 UV"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "UE 5.8.4",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "使用室内共用着色函数或弧面背景采样。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/import_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "743d90a65ba3e7d44726e3fec625b83ea5e853f9e7cf59d270ba78dc71840394"
+      }
+    },
+    {
+      "id": "M_CR_Planet",
+      "role": "行星窗外",
+      "path": "Content/Voyage/Interior/CabinRooms/M_CR_Planet.uasset",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "材质": "不透明，自定义明暗",
+        "anchor": "网格 UV"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "UE 5.8.4",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "使用室内共用着色函数或弧面背景采样。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/import_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "dcf790d6e17e3160cdc148c48b3a260aa27132ab0b267955abc5b8e76cd70dc3"
+      }
+    },
+    {
+      "id": "M_CR_Sea",
+      "role": "悬海城窗外",
+      "path": "Content/Voyage/Interior/CabinRooms/M_CR_Sea.uasset",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "材质": "不透明，自定义明暗",
+        "anchor": "网格 UV"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "UE 5.8.4",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "使用室内共用着色函数或弧面背景采样。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/import_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "71b66ad4fa7c1edfda76b0d2a27b30fad8be0395bc3ba8ce65653d980e8344f0"
+      }
+    },
+    {
+      "id": "M_CR_Armor",
+      "role": "潮卫多层烤漆金属",
+      "path": "Content/Voyage/Interior/CabinRooms/M_CR_Armor.uasset",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "材质": "不透明，自定义明暗",
+        "anchor": "网格 UV"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "UE 5.8.4",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "使用室内共用着色函数或弧面背景采样。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/import_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "6f714a2a16991db469fca5d07edfc85ea9e87eeb084fc4db60cafedf64b44965"
+      }
+    },
+    {
+      "id": "M_CR_Bay",
+      "role": "观测室昼夜窗景",
+      "path": "Content/Voyage/Interior/CabinRooms/M_CR_Bay.uasset",
+      "status": "已导入原游戏并经 UE 移动前向预览检查",
+      "technical": {
+        "材质": "不透明，自定义明暗",
+        "anchor": "网格 UV"
+      },
+      "visual_locks": [
+        "切角象牙白舱板",
+        "深青基脚",
+        "铜色压边与青蓝信号",
+        "入口光心 1.62 米"
+      ],
+      "source": {
+        "kind": "generated-or-authored",
+        "url_or_tool": "UE 5.8.4",
+        "creator": "悬海城舰内制作",
+        "created_at": "2026-12-19",
+        "license": "见来源说明，未另授许可",
+        "attribution": "使用室内共用着色函数或弧面背景采样。",
+        "prompt_or_source_record": "Tools/Interior/CabinRooms/import_rooms.py"
+      },
+      "verification": {
+        "native_scale_reviewed": false,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "待项目方审美验收",
+        "sha256": "64146c221090ebfa8b28cc83f693865b9de09ee48198663bb9e338e817d96590"
+      }
+    }
+  ]
+}

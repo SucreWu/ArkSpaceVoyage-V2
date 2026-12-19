@@ -15,6 +15,8 @@ from zipfile import ZipFile
 ANDROID_CONTAINER = "ArkSpaceVoyage-Android_ASTC"
 
 REQUIRED_ASSETS = {
+    "Interior/M_Deck.uasset",
+    "Interior/M_CabinPhoto.uasset",
     "Maps/E04_Mooring.umap",
     "Maps/E06_Ridge.umap",
     "Maps/K09_IceField.umap",
@@ -153,6 +155,22 @@ def list_cooked_packages(pak_tool, expansion, scratch):
         return list(csv.DictReader(stream, skipinitialspace=True))
 
 
+def verify_cabin_layout(entries):
+    """从成品容器回读每个舱段实际加载的模型，检查装配表和安装包是否一致。"""
+    source = Path(__file__).resolve().parents[2] / "Source/ArkSpaceVoyage/Private/ArkRoomLayout.inl"
+    pairs = re.findall(r'EDeck::(\w+),\s*TEXT\("(\w+)"\)', source.read_text(encoding="utf-8"))
+    if {deck for deck, _ in pairs} != {"Suit", "Vista", "Med", "Gym", "Command", "Annex"}:
+        raise ValueError("舰内装配表的舱段不完整")
+    prefix = "Interior/CabinRooms/SM_CR_"
+    expected = {prefix + name + ".uasset" for _, name in pairs}
+    got = {item for item in entries if item.startswith(prefix) and item.endswith(".uasset")}
+    if not {"Rig", "Turntable", "Halo", "Tram", "Bay"}.issubset({name for _, name in pairs}):
+        raise ValueError("装配表缺少机甲检修台或观测室组件")
+    if expected != got:
+        raise ValueError("舱段网格与安装包不一致 " + "、".join(sorted(expected ^ got)))
+    print(f"已从成品读回六个舱段的 {len(got)} 个模型，逐项符合装配表。")
+
+
 def verify(engine, apk, hull_report=None, hull_manifest=None):
     pak_tool = engine / "Engine/Binaries/Win64/UnrealPak.exe"
     manifest = json.loads(hull_manifest.read_text(encoding="utf-8")) if hull_manifest else {}
@@ -170,12 +188,21 @@ def verify(engine, apk, hull_report=None, hull_manifest=None):
             pak = scratch / (ANDROID_CONTAINER + ".pak")
             copy_member(expansion, "ArkSpaceVoyage/Content/Paks/" + pak.name, pak)
             verify_stars(pak_tool, pak)
+            postcards = scratch / "postcards"
+            subprocess.run([str(pak_tool), str(pak), "-Extract", str(postcards),
+                            "-Filter=*Postcards/Card*.png", "-unattended"],
+                           check=True, stdout=subprocess.DEVNULL)
+            cards = {file.name for file in postcards.rglob("Card*.png") if file.stat().st_size > 1000}
+            if not {"Card0.png", "Card1.png", "Card2.png"}.issubset(cards):
+                raise ValueError("成品缺少舰内相框的默认航行照片")
             rows = list_cooked_packages(pak_tool, expansion, scratch)
         prefix = "../../../ArkSpaceVoyage/Content/Voyage/"
         entries = {row["Filename"].strip().removeprefix(prefix) for row in rows}
+        verify_cabin_layout(entries)
         missing = REQUIRED_ASSETS - entries
         if missing:
             raise ValueError("APK 缺少 M0 资源：" + "、".join(sorted(missing)))
+        print("已从成品读回舰内甲板与相框材质、三张航行明信片。")
         verify_region_links(pak_tool, scratch)
         verify_nebula_links(pak_tool, scratch)
         verify_triton_links(pak_tool, scratch)

@@ -20,8 +20,6 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/DateTime.h"
-#include "Misc/Paths.h"
-#include "UnrealClient.h"
 
 namespace
 {
@@ -139,6 +137,11 @@ void AArkCameraPawn::BeginPlay()
 void AArkCameraPawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (IsAboard())
+    {
+        WalkCabin(DeltaSeconds);
+        return;
+    }
 
     const float ClampedDt = FMath::Clamp(DeltaSeconds, 0.001f, 0.05f);
 
@@ -699,6 +702,8 @@ void AArkCameraPawn::WarpToSolarBody(EArkSolarBody TargetBody)
 {
     if (HasLocalTour() && TargetBody == ActiveSolarBody)
     {
+        // 在跃迁生效前重新选回本站，控制器已撤回切图，恢复泊位操作。
+        if (TourState == EArkLocalTour::Entering) TourState = EArkLocalTour::Arrived;
         return;
     }
     if (HasLocalTour())
@@ -2899,6 +2904,11 @@ void AArkCameraPawn::SetSunBand(int32 BandIndex)
 
 void AArkCameraPawn::AddOrbitOrLookInput(float DeltaYawDeg, float DeltaPitchDeg)
 {
+    if (IsAboard())
+    {
+        TurnCabin(DeltaYawDeg, DeltaPitchDeg);
+        return;
+    }
     if (HasLocalTour() && (FMath::Abs(DeltaYawDeg) > 0.01f || FMath::Abs(DeltaPitchDeg) > 0.01f))
     {
         bTourLookAdjusted = true;
@@ -2960,6 +2970,11 @@ void AArkCameraPawn::SetZoomNormalized(float Alpha)
 
 void AArkCameraPawn::SetMoveStickInput(const FVector2D& StickXY)
 {
+    if (IsAboard())
+    {
+        MoveStick = StickXY.GetClampedToMaxSize(1.0);
+        return;
+    }
     if (HasLocalTour())
     {
         if (StickXY.SizeSquared() <= 0.15f * 0.15f)
@@ -3267,11 +3282,20 @@ void AArkCameraPawn::ApplyOpticsSettings()
 
 void AArkCameraPawn::CaptureShutterPhoto()
 {
-    if (FScreenshotRequest::IsScreenshotRequested())
+    UGameInstance* GI = GetGameInstance();
+    UArkSurveySubsystem* Survey = GI ? GI->GetSubsystem<UArkSurveySubsystem>() : nullptr;
+    if (!Survey || IsAboard())
+    {
+        ShowToast(TEXT("当前无法拍摄航行照片"), false, 2.0f);
+        return;
+    }
+    if (!Survey->CanTakePhoto())
     {
         ShowToast(TEXT("正在保存上一张照片"), false, 1.0f);
         return;
     }
+    FArkPhotoCapture Capture;
+    Capture.Camera = this;
     ShutterFlashAlpha = 0.85f;
     bool bPassed = false;
     bool bRingDiscovery = false;
@@ -3287,24 +3311,24 @@ void AArkCameraPawn::CaptureShutterPhoto()
         if (!bClear)
         {
             Summary = FString::Printf(TEXT("E06 留念照（地球尚被岩棱遮挡 · 横移 %.1fm）"), LateralM);
-            ShowToast(TEXT("✓ 已留存普通照片 · 取证未通过：地球仍被岩棱遮挡，请左手摇杆继续横移"), false, 3.8f);
+            Capture.SetMessage(TEXT("✓ 已留存普通照片 · 取证未通过：地球仍被岩棱遮挡，请左手摇杆继续横移"), false, 3.8f);
         }
         else if (!bInFrame)
         {
             Summary = FString::Printf(TEXT("E06 留念照（地球未完整入镜 · 横移 %.1fm）"), LateralM);
-            ShowToast(TEXT("✓ 已留存普通照片 · 取证未通过：地球未完整落入取景框，请微调镜头"), false, 3.8f);
+            Capture.SetMessage(TEXT("✓ 已留存普通照片 · 取证未通过：地球未完整落入取景框，请微调镜头"), false, 3.8f);
         }
         else if (!Telemetry.bE06StartedOccluded || LateralM < 1.8f)
         {
             Summary = FString::Printf(TEXT("E06 留念照（横移 %.1fm 不足视差要求）"), LateralM);
-            ShowToast(TEXT("✓ 已留存普通照片 · 取证未通过：需从遮挡起点横移形成视差后再拍摄"), false, 3.8f);
+            Capture.SetMessage(TEXT("✓ 已留存普通照片 · 取证未通过：需从遮挡起点横移形成视差后再拍摄"), false, 3.8f);
         }
         else
         {
             bPassed = bMarkSector = true;
             Telemetry.bMissionCompleted = true;
             Summary = FString::Printf(TEXT("地球从岩棱后升起 · 月面勘察完成 · 横移 %.1f 米"), LateralM);
-            ShowToast(TEXT("已收录「岩棱上的地球」，可以前往土星了"), true, 4.0f);
+            Capture.SetMessage(TEXT("已收录「岩棱上的地球」，可以前往土星了"), true, 4.0f);
         }
     }
     else if (CurrentSector == EArkSectorKind::SaturnIce_K09)
@@ -3316,24 +3340,24 @@ void AArkCameraPawn::CaptureShutterPhoto()
         if (!Telemetry.bK09GateEnterPassed || !Telemetry.bK09GateExitPassed)
         {
             Summary = TEXT("K09 留念照（尚未依序穿过入口门与出口门）");
-            ShowToast(TEXT("✓ 已留存普通照片 · 取证未通过：须先依次穿过两块冰之间的入口门与出口门"), false, 3.8f);
+            Capture.SetMessage(TEXT("✓ 已留存普通照片 · 取证未通过：须先依次穿过两块冰之间的入口门与出口门"), false, 3.8f);
         }
         else if (HitMat.Contains(TEXT("MI_IceCrust")))
         {
             Summary = TEXT("K09 留念照（拍到冰体外壳而非裂缝断面）");
-            ShowToast(TEXT("✓ 已留存普通照片 · 取证未通过：拍到的是冰体外壳，请对准主裂缝断面"), false, 3.8f);
+            Capture.SetMessage(TEXT("✓ 已留存普通照片 · 取证未通过：拍到的是冰体外壳，请对准主裂缝断面"), false, 3.8f);
         }
         else if (!bAimOk)
         {
             Summary = TEXT("K09 留念照（未在 0.5~3.5m 对准主裂缝断面）");
-            ShowToast(TEXT("✓ 已留存普通照片 · 取证未通过：请在裂缝外 0.5~3.5m 对准主裂冰断面"), false, 3.8f);
+            Capture.SetMessage(TEXT("✓ 已留存普通照片 · 取证未通过：请在裂缝外 0.5~3.5m 对准主裂冰断面"), false, 3.8f);
         }
         else
         {
             bPassed = bMarkSector = true;
             Telemetry.bMissionCompleted = true;
             Summary = FString::Printf(TEXT("P2 土星裂冰断面通过 · %.2fm · %.0fmm"), DistM, FocalLengthMm);
-            ShowToast(TEXT("✓ P2 土星裂冰断面取证通过！已归档至「方舟星碑」"), true, 4.0f);
+            Capture.SetMessage(TEXT("✓ P2 土星裂冰断面取证通过！已归档至「方舟星碑」"), true, 4.0f);
         }
     }
     else if (CurrentSector == EArkSectorKind::TitanRadar_S15)
@@ -3341,24 +3365,24 @@ void AArkCameraPawn::CaptureShutterPhoto()
         if (!EvaluateS15LakeInFrame())
         {
             Summary = TEXT("S15 留念照（丽姬亚海湖盆未入镜）");
-            ShowToast(TEXT("✓ 已留存普通照片 · 取证未通过：背对或未将丽姬亚海湖盆纳入取景框"), false, 3.6f);
+            Capture.SetMessage(TEXT("✓ 已留存普通照片 · 取证未通过：背对或未将丽姬亚海湖盆纳入取景框"), false, 3.6f);
         }
         else if (Waveband != EArkWaveband::Radar)
         {
             Summary = TEXT("S15 留念照（可见光厚霾尚未切换 SAR 雷达）");
-            ShowToast(TEXT("✓ 已留存普通照片 · 取证未通过：厚霾遮挡，须切换至「雷达 (SAR)」波段"), false, 3.6f);
+            Capture.SetMessage(TEXT("✓ 已留存普通照片 · 取证未通过：厚霾遮挡，须切换至「雷达 (SAR)」波段"), false, 3.6f);
         }
         else if (ExposureEV < -0.6f || ExposureEV > 0.9f)
         {
             Summary = FString::Printf(TEXT("S15 留念照（曝光 EV %+.1f 越界）"), ExposureEV);
-            ShowToast(FString::Printf(TEXT("✓ 已留存普通照片 · 取证未通过：曝光 EV %+.1f 越界，需调至 [-0.6~+0.9]"), ExposureEV), false, 3.6f);
+            Capture.SetMessage(FString::Printf(TEXT("✓ 已留存普通照片 · 取证未通过：曝光 EV %+.1f 越界，需调至 [-0.6~+0.9]"), ExposureEV), false, 3.6f);
         }
         else
         {
             bPassed = bMarkSector = true;
             Telemetry.bMissionCompleted = true;
             Summary = FString::Printf(TEXT("P3 土卫六丽姬亚海 SAR 显影通过 · EV %+.1f"), ExposureEV);
-            ShowToast(TEXT("✓ P3 土卫六雷达穿透显影通过！已归档至「方舟星碑」"), true, 4.2f);
+            Capture.SetMessage(TEXT("✓ P3 土卫六雷达穿透显影通过！已归档至「方舟星碑」"), true, 4.2f);
         }
     }
     else if (CurrentSector == EArkSectorKind::OrionRelay_G04)
@@ -3367,14 +3391,14 @@ void AArkCameraPawn::CaptureShutterPhoto()
         if (!Telemetry.bG04Connected)
         {
             Summary = FString::Printf(TEXT("G04 留念照（中继尚未连通 · %d 航标）"), Telemetry.G04RelayCount);
-            ShowToast(TEXT("✓ 已留存普通照片 · 取证未通过：中继航标尚未绕过暗尘墙连通入口与出口"), false, 3.8f);
+            Capture.SetMessage(TEXT("✓ 已留存普通照片 · 取证未通过：中继航标尚未绕过暗尘墙连通入口与出口"), false, 3.8f);
         }
         else
         {
             bPassed = bMarkSector = true;
             Telemetry.bMissionCompleted = true;
             Summary = FString::Printf(TEXT("P4 猎户座中继布网通过 · %d 航标 / %d 有效链路"), Telemetry.G04RelayCount, Telemetry.G04ValidEdgeCount);
-            ShowToast(TEXT("✓ P4 猎户座暗尘墙中继布网通过！已归档至「方舟星碑」"), true, 4.2f);
+            Capture.SetMessage(TEXT("✓ P4 猎户座暗尘墙中继布网通过！已归档至「方舟星碑」"), true, 4.2f);
         }
     }
     else if (CurrentSector == EArkSectorKind::Lensing_X09)
@@ -3382,34 +3406,26 @@ void AArkCameraPawn::CaptureShutterPhoto()
         if (!Telemetry.bX09PairMatched)
         {
             Summary = TEXT("X09 深场留念照（尚未配对同源引力透镜弧）");
-            ShowToast(TEXT("✓ 已留存普通照片 · 取证未通过：请先在深场成功配对同源引力透镜弧（A + B）"), false, 3.8f);
+            Capture.SetMessage(TEXT("✓ 已留存普通照片 · 取证未通过：请先在深场成功配对同源引力透镜弧（A + B）"), false, 3.8f);
         }
         else
         {
             bPassed = bMarkSector = true;
             Telemetry.bMissionCompleted = true;
-            bool bAllFiveActsDone = false;
-            int32 DoneActs = 1; // X09 本站刚完成
-            if (UGameInstance* GI = GetGameInstance())
-            {
-                if (UArkSurveySubsystem* Survey = GI->GetSubsystem<UArkSurveySubsystem>())
-                {
-                    const bool bAct1 = Survey->IsSectorCompleted(EArkSectorKind::LunarRidge_E06);
-                    const bool bAct2 = Survey->IsSectorCompleted(EArkSectorKind::SaturnIce_K09) && Survey->IsSectorCompleted(EArkSectorKind::TitanRadar_S15);
-                    const bool bAct3 = Survey->IsG02BaselineCompleted();
-                    const bool bAct4 = Survey->IsSectorCompleted(EArkSectorKind::OrionRelay_G04);
-                    DoneActs = (bAct1 ? 1 : 0) + (bAct2 ? 1 : 0) + (bAct3 ? 1 : 0) + (bAct4 ? 1 : 0) + 1;
-                    bAllFiveActsDone = (bAct1 && bAct2 && bAct3 && bAct4);
-                }
-            }
+            const bool bAct1 = Survey->IsSectorCompleted(EArkSectorKind::LunarRidge_E06);
+            const bool bAct2 = Survey->IsSectorCompleted(EArkSectorKind::SaturnIce_K09) && Survey->IsSectorCompleted(EArkSectorKind::TitanRadar_S15);
+            const bool bAct3 = Survey->IsG02BaselineCompleted();
+            const bool bAct4 = Survey->IsSectorCompleted(EArkSectorKind::OrionRelay_G04);
+            const int32 DoneActs = (bAct1 ? 1 : 0) + (bAct2 ? 1 : 0) + (bAct3 ? 1 : 0) + (bAct4 ? 1 : 0) + 1;
+            const bool bAllFiveActsDone = (bAct1 && bAct2 && bAct3 && bAct4);
             Summary = FString::Printf(TEXT("P5 SMACS 0723 引力透镜配对通过（%s + %s）"), *X09SelectedA, *X09SelectedB);
             if (bAllFiveActsDone)
             {
-                ShowToast(TEXT("★ 五幕主线全齐 · P5 引力透镜配对通过！已正式封存「宇宙星碑」"), true, 5.0f);
+                Capture.SetMessage(TEXT("★ 五幕主线全齐 · P5 引力透镜配对通过！已正式封存「宇宙星碑」"), true, 5.0f);
             }
             else
             {
-                ShowToast(FString::Printf(TEXT("✓ 本站 P5 引力透镜同源弧配对完成！（核心主线 %d/5 幕 · 集齐五幕后封存「宇宙星碑」）"), DoneActs), true, 4.5f);
+                Capture.SetMessage(FString::Printf(TEXT("✓ 本站 P5 引力透镜同源弧配对完成！（核心主线 %d/5 幕 · 集齐五幕后封存「宇宙星碑」）"), DoneActs), true, 4.5f);
             }
         }
     }
@@ -3418,31 +3434,23 @@ void AArkCameraPawn::CaptureShutterPhoto()
         bRingDiscovery = ActiveSolarBody == EArkSolarBody::S10_Saturn && IsTourDiscoveryInFrame();
         if (bRingDiscovery)
         {
-            const UGameInstance* GI = GetGameInstance();
-            const auto* Survey = GI ? GI->GetSubsystem<UArkSurveySubsystem>() : nullptr;
             Summary = TEXT("发现明信片 · 土星环面掠影");
-            ShowToast(Survey && Survey->HasDiscoveredSaturnRing()
+            Capture.SetMessage(Survey->HasDiscoveredSaturnRing()
                 ? TEXT("已收藏新的土星环面构图") : TEXT("首次发现 · 土星环面掠影"), true, 3.0f);
         }
         else
         {
             Summary = FString::Printf(TEXT("%s · 航行留念照"), *Telemetry.ActiveSolarName);
-            ShowToast(TEXT("已收藏航行留念照"), true, 1.5f);
+            Capture.SetMessage(TEXT("已收藏航行留念照"), true, 1.5f);
         }
     }
     else if (CurrentSector == EArkSectorKind::SolarSystem_Cruise)
     {
         bPassed = true;
         Summary = FString::Printf(TEXT("%s 轨道摄影 · %.0fmm · EV %+.1f"), *Telemetry.ActiveSolarName, FocalLengthMm, ExposureEV);
-        if (UGameInstance* GI = GetGameInstance())
-        {
-            if (UArkSurveySubsystem* Survey = GI->GetSubsystem<UArkSurveySubsystem>())
-            {
-                Survey->MarkSolarBodyPhotographed(ActiveSolarBody);
-                ShowToast(FString::Printf(TEXT("✓ 已打卡 %s（太阳系图鉴 %d/16）并存入星碑"),
-                    *Telemetry.ActiveSolarName, Survey->GetPhotographedSolarCount()), true, 3.6f);
-            }
-        }
+        Survey->MarkSolarBodyPhotographed(ActiveSolarBody);
+        Capture.SetMessage(FString::Printf(TEXT("✓ 已打卡 %s（太阳系图鉴 %d/16）并存入星碑"),
+            *Telemetry.ActiveSolarName, Survey->GetPhotographedSolarCount()), true, 3.6f);
     }
     else if (CurrentSector == EArkSectorKind::Galactic_Cruise)
     {
@@ -3452,52 +3460,34 @@ void AArkCameraPawn::CaptureShutterPhoto()
             Telemetry.bG02Completed = true;
             Summary = FString::Printf(TEXT("P4 天狼双星双基线通过 · 基线 %.1fkm · 交会角 %.1f°"),
                 Telemetry.G02BaselineLengthKm, Telemetry.G02IntersectionAngleDeg);
-            if (UGameInstance* GI = GetGameInstance())
-            {
-                if (UArkSurveySubsystem* Survey = GI->GetSubsystem<UArkSurveySubsystem>())
-                {
-                    Survey->MarkG02BaselineCompleted();
-                }
-            }
-            ShowToast(TEXT("✓ P4 天狼双星低曝光分离与双基线测绘通过！已归档「方舟星碑」"), true, 4.5f);
+            Survey->MarkG02BaselineCompleted();
+            Capture.SetMessage(TEXT("✓ P4 天狼双星低曝光分离与双基线测绘通过！已归档「方舟星碑」"), true, 4.5f);
         }
         else
         {
             bPassed = true;
             Summary = FString::Printf(TEXT("%s 银河巡航摄影 · %.0fmm · EV %+.1f"), *Telemetry.ActiveGalacticName, FocalLengthMm, ExposureEV);
-            if (UGameInstance* GI = GetGameInstance())
-            {
-                if (UArkSurveySubsystem* Survey = GI->GetSubsystem<UArkSurveySubsystem>())
-                {
-                    Survey->MarkGalacticBodyPhotographed(ActiveGalacticBody);
-                    ShowToast(FString::Printf(TEXT("✓ 已打卡 %s（银河奇观 %d/12）并存入星碑"),
-                        *Telemetry.ActiveGalacticName, Survey->GetPhotographedGalacticCount()), true, 3.6f);
-                }
-            }
+            Survey->MarkGalacticBodyPhotographed(ActiveGalacticBody);
+            Capture.SetMessage(FString::Printf(TEXT("✓ 已打卡 %s（银河奇观 %d/12）并存入星碑"),
+                *Telemetry.ActiveGalacticName, Survey->GetPhotographedGalacticCount()), true, 3.6f);
         }
     }
     else if (CurrentSector == EArkSectorKind::Extragalactic_Cruise)
     {
         bPassed = true;
         Summary = FString::Printf(TEXT("%s 河外深空摄影 · %.0fmm · EV %+.1f"), *Telemetry.ActiveExtragalacticName, FocalLengthMm, ExposureEV);
-        if (UGameInstance* GI = GetGameInstance())
-        {
-            if (UArkSurveySubsystem* Survey = GI->GetSubsystem<UArkSurveySubsystem>())
-            {
-                Survey->MarkExtragalacticBodyPhotographed(ActiveExtragalacticBody);
-                ShowToast(FString::Printf(TEXT("✓ 已打卡 %s（河外星系 %d/8）并存入星碑"),
-                    *Telemetry.ActiveExtragalacticName, Survey->GetPhotographedExtragalacticCount()), true, 3.6f);
-            }
-        }
+        Survey->MarkExtragalacticBodyPhotographed(ActiveExtragalacticBody);
+        Capture.SetMessage(FString::Printf(TEXT("✓ 已打卡 %s（河外星系 %d/8）并存入星碑"),
+            *Telemetry.ActiveExtragalacticName, Survey->GetPhotographedExtragalacticCount()), true, 3.6f);
     }
     else
     {
         bPassed = true;
         Summary = FString::Printf(TEXT("深空自由摄影 · %.0fmm · EV %+.1f"), FocalLengthMm, ExposureEV);
-        ShowToast(TEXT("✓ 已存入「方舟星碑」（可一键复拍还原机位）"), true, 3.0f);
+        Capture.SetMessage(TEXT("✓ 已存入「方舟星碑」（可一键复拍还原机位）"), true, 3.0f);
     }
 
-    FArkPhotoReplayRecord Record;
+    FArkPhotoReplayRecord& Record = Capture.Record;
     Record.SectorMapPath = UArkSurveySubsystem::GetMapPathForSector(CurrentSector);
     Record.SectorLabel = (CurrentSector == EArkSectorKind::SolarSystem_Cruise)
         ? Telemetry.ActiveSolarName
@@ -3531,25 +3521,12 @@ void AArkCameraPawn::CaptureShutterPhoto()
         Record.TourShipYaw = ShipYaw;
     }
 
-    if (UGameInstance* GI = GetGameInstance())
+    if (bMarkSector)
     {
-        if (UArkSurveySubsystem* Survey = GI->GetSubsystem<UArkSurveySubsystem>())
-        {
-            Survey->RecordPhoto(Record);
-            if (bMarkSector)
-            {
-                Survey->MarkSectorCompleted(CurrentSector);
-            }
-        }
+        Survey->MarkSectorCompleted(CurrentSector);
     }
-
-    const FString FileName = FPaths::Combine(
-        FPaths::ProjectSavedDir(),
-        TEXT("Screenshots"),
-        FString::Printf(TEXT("ArkPhoto_%s_%s.png"), *FDateTime::Now().ToString(TEXT("%Y%m%d_%H%M%S")),
-            *FGuid::NewGuid().ToString(EGuidFormats::Digits))
-    );
-    FScreenshotRequest::RequestScreenshot(FileName, false, false);
+    ShowToast(TEXT("正在保存照片"), true, 1.0f);
+    Survey->RequestPhoto(MoveTemp(Capture));
 }
 
 void AArkCameraPawn::ResetActiveViewToInitial()

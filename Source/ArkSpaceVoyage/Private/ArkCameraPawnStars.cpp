@@ -1,6 +1,9 @@
 #include "ArkCameraPawn.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "HAL/PlatformTime.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -9,6 +12,8 @@
 
 namespace
 {
+    constexpr const TCHAR* RegionStarPath = TEXT("/Game/Voyage/Extragalactic/Materials/M_RegionStars.M_RegionStars");
+
     // 与 build_star_catalogs.py 一致，三维归一化位置加线性光色和亮度。
     struct FArkStarPoint
     {
@@ -120,27 +125,46 @@ void AArkCameraPawn::ToggleRegionView()
 
 bool AArkCameraPawn::BuildStellarLayer(const FString& Code, const FVector& Center, const FQuat& Rotation)
 {
-    if (StellarLayer)
+    const double Start = FPlatformTime::Seconds();
+    const FName Station(*Code);
+    // 本图的归一化比例与半径在载入时确定。保留最近两站，切图随相机一并释放。
+    // 只切换分段绘制，避免重新注册网格、创建渲染代理或重复上传顶点。
+    if (StellarLayer && !StellarLayer->ComponentHasTag(Station))
     {
-        StellarLayer->SetVisibility(false);
-        StellarLayer->ClearAllMeshSections();
+        StellarLayer->SetMeshSectionVisible(0, false);
+        if (PreviousStarLayer && PreviousStarLayer->ComponentHasTag(Station))
+        {
+            Swap(StellarLayer, PreviousStarLayer);
+        }
+    }
+    if (StellarLayer && StellarLayer->ComponentHasTag(Station))
+    {
+        StellarLayer->SetWorldLocationAndRotation(Center, Rotation);
+        RegionStars = Cast<UMaterialInstanceDynamic>(StellarLayer->GetMaterial(0));
+        StellarLayer->SetMeshSectionVisible(0, true);
+        UE_LOG(LogTemp, Display, TEXT("星层复用 %s 耗时=%.3f毫秒"),
+            *Code, (FPlatformTime::Seconds() - Start) * 1000.0);
+        return true;
     }
     TArray<uint8> Raw;
     if (!ReadStars(Code, Raw)) return false;
     const int32 WideCount = Raw.Num() / sizeof(FArkStarPoint);
-    UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/Game/Voyage/Extragalactic/Materials/M_StellarLight.M_StellarLight"));
     if (RegionVolume)
     {
         TArray<uint8> Detail;
         if (ReadStars(Code + TEXT("Detail"), Detail)) Raw.Append(Detail);
-        UMaterialInterface* RegionLight = LoadObject<UMaterialInterface>(nullptr,
-            TEXT("/Game/Voyage/Extragalactic/Materials/M_RegionStars.M_RegionStars"));
-        if (!RegionLight) return false;
-        RegionStars = UMaterialInstanceDynamic::Create(RegionLight, this);
+    }
+    const double ReadEnd = FPlatformTime::Seconds();
+    UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, RegionVolume
+        ? RegionStarPath
+        : TEXT("/Game/Voyage/Extragalactic/Materials/M_StellarLight.M_StellarLight"));
+    if (RegionVolume && Material)
+    {
+        RegionStars = UMaterialInstanceDynamic::Create(Material, this);
         Material = RegionStars;
     }
     if (!Material) return false;
+    Swap(StellarLayer, PreviousStarLayer);
     if (!StellarLayer)
     {
         StellarLayer = NewObject<UProceduralMeshComponent>(this);
@@ -151,8 +175,10 @@ bool AArkCameraPawn::BuildStellarLayer(const FString& Code, const FVector& Cente
         StellarLayer->SetBoundsScale(1.25f);
         StellarLayer->RegisterComponent();
     }
-    // 每次切换只生成当前目标的一批几何，位置保持在世界空间，镜头移动不重建。
+    StellarLayer->ComponentTags.Reset();
+    StellarLayer->ComponentTags.Add(Station);
     StellarLayer->SetWorldLocationAndRotation(Center, Rotation);
+    const double PrepareEnd = FPlatformTime::Seconds();
     const int32 Count = Raw.Num() / sizeof(FArkStarPoint);
     TArray<FVector> Points;
     TArray<FVector2D> UV;
@@ -189,8 +215,17 @@ bool AArkCameraPawn::BuildStellarLayer(const FString& Code, const FVector& Cente
         const int32 V = Index * 4;
         Indices.Append({V, V+1, V+2, V, V+2, V+3});
     }
+    const double ExpandEnd = FPlatformTime::Seconds();
     StellarLayer->SetMaterial(0, Material);
     StellarLayer->CreateMeshSection(0, Points, Indices, {}, UV, Sizes, {}, {}, Colors, {}, false);
-    StellarLayer->SetVisibility(true);
+    const double SubmitEnd = FPlatformTime::Seconds();
+    UE_LOG(LogTemp, Display, TEXT("星层构建 %s 星点=%d 读取=%.3f 准备=%.3f 展开=%.3f 提交=%.3f 总计=%.3f毫秒"),
+        *Code, Count, (ReadEnd - Start) * 1000.0, (PrepareEnd - ReadEnd) * 1000.0,
+        (ExpandEnd - PrepareEnd) * 1000.0, (SubmitEnd - ExpandEnd) * 1000.0, (SubmitEnd - Start) * 1000.0);
+    // 首次进入河外全景后预取近景材质。完成时不修改当前视场，切站仍由当前请求独占。
+    if (!RegionVolume && CurrentSector == EArkSectorKind::Extragalactic_Cruise && !RegionStarPreload)
+    {
+        RegionStarPreload = UAssetManager::GetStreamableManager().RequestAsyncLoad(FSoftObjectPath(RegionStarPath));
+    }
     return true;
 }

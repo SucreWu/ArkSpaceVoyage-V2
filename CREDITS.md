@@ -1,4 +1,4 @@
-# ArkSpaceVoyage V2 · 天体模型与星空素材署名
+# ArkSpaceVoyage V2 · 天体与舰内素材署名
 
 本页列出 36 个观测站与星空背景的影像、测绘数据、三维资料和科学参考。游戏通过裁切、重投影、调色、分层、星位采样、三维重建和移动端烘焙呈现这些天体。部分距离、光照、纵深和运动为艺术推演，画面不适合用于科学测量。
 
@@ -8,6 +8,12 @@
 - 游戏运行资源使用网格、贴图、材质和星点数据。G05、G11 的原始 FITS 文件、上游分析程序及 G03、E02 的完整 Hipparcos 星表均未作为独立文件随运行资源提供。原件请从下列发布页取得，转载或再加工时遵循对应资料的条款。
 - 标注 [CC BY 4.0] 的照片或数据，可按该许可共享和改编。使用时请保留完整署名、来源和许可链接，标出改动。[ESA/Hubble 使用说明]、[ESA/Webb 使用说明](https://esawebb.org/copyright/)与 [ESO 使用说明](https://www.eso.org/public/copyright/)要求让使用者清楚看到对应署名。图片许可不涵盖同一机构的全部数据、代码、论文和标志。
 - NASA 自有资料及合作方提供的影像分别遵循其来源条款。请参阅 [NASA 媒体使用指引]、[NASA SVS 使用说明]、[SDO 数据使用与署名]、[JPL 影像使用规则](https://www.jpl.nasa.gov/jpl-image-use-policy/)和 [STScI 内容使用规则](https://www.stsci.edu/copyright)。JPL 资料未另列图注时，署名为 Courtesy NASA/JPL-Caltech. 使用机构标志或将第三方作品用于商业宣传须另行遵守相关限制。
+
+## 悬海城与舰内舱室
+
+- 悬海城门牌使用 Droid Sans Fallback 和 Roboto Bold 栅格化。舱室标牌使用微软雅黑栅格化。工程包未附这些字体的源文件。详情见[门牌图集记录](Tools/Interior/CityHome/asset-manifest.json)和[舱室资产清单](Tools/Interior/CabinRooms/asset-manifest.json)。
+- 小型盆栽由 Princeton University 的 [Infinigen](https://github.com/princeton-vl/infinigen) 生成，使用 `plant_pot_small_rand` 和种子 37，导出时为移动端简化网格。随项目附 [Infinigen 的 BSD 3-Clause 许可原文](Tools/Interior/CabinRooms/Infinigen-LICENSE.txt)。
+- 个人舱初始相框使用本项目内拍摄的土星环、母港与舰尾画面。工程包提供 UE 使用的模型、材质和动画，未附 Blender 模型母版。
 
 ## 太阳系 · 16 站
 

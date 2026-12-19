@@ -1,12 +1,33 @@
 # 世代舰漫游 · ArkSpaceVoyage V2
 
-**一款以天文观测为依据的写实太空漫游与科普游戏。** 驾驶月舰从太阳系出发，前往银河系和河外星系的 36 个观测站。沿 12 条深空航线飞行，随时停船，换个角度拍下眼前的宇宙。
+**驾驶月舰，探索 36 个天文观测站。** 沿 12 条深空航线飞过土星环、猎户座大星云和遥远的河外星系。随时停船拍照，回到舰内的悬海城，把旅途中的照片挂进自己的房间。
 
-**[下载 Android 完整版](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v0.1.0/ArkSpaceVoyage-0.1.0-Android-arm64.apk)**　·　**[下载 UE 5.8 完整工程](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v0.1.0/ArkSpaceVoyage-0.1.0-UE5.8.zip)**　·　[36 站观测手册](#36-站观测手册)　·　[版本与校验值](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/tag/v0.1.0)
+**[下载 Android 1.0.20 · 795.58 MiB](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v1.0.20/ArkSpaceVoyage-1.0.20-Android-arm64.apk)**　·　**[下载 UE 5.8 完整工程](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v1.0.20/ArkSpaceVoyage-1.0.20-UE5.8.zip)**　·　[版本说明](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/tag/v1.0.20)　·　[SHA-256 校验值](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v1.0.20/SHA256SUMS.txt)
+
+[登舰路线](#走进悬海城)　·　[安装与操作](#开始漫游)　·　[36 站观测手册](#36-站观测手册)　·　[编译源码](#编译源码)
 
 ![月舰驶向仙女座星系的旋臂，明亮的星系核在右前方](docs/screenshots/andromeda.webp)
 
 *仙女座星系 M31 · 穿越旋臂*
+
+## 走进悬海城
+
+在母港点 **进舰**，落脚点就是 D07 悬海城广场。向左走到早餐亭，旁边的金色自动门通往个人舱。点相框旁的「更换照片」，就能把刚拍的星空留在舱里。
+
+| 悬海城广场 · 从树庭走向客梯 | 机甲实验室 · 检视人形重甲「潮卫」 |
+| :---: | :---: |
+| ![悬海城广场的树庭和上方的海面，右上角有舱室导航按钮](docs/screenshots/suspended-city.webp) | ![检修托台伸出后从斜前方观察潮卫的叠层肩甲和机械关节](docs/screenshots/tide-armor.webp) |
+| **D08 生态室 · 穿过两排水培架** | **悬海观测室 · 切换星夜** |
+| ![水培架尽头的舷窗外是蓝色行星](docs/screenshots/ecology.webp) | ![悬海观测室的三面窗外亮起城市灯火](docs/screenshots/observatory.webp) |
+
+从右上角的 **舱室导航** 选择目的地。点「返回悬海城」回到出发位置，点「返回舱外」继续飞行。
+
+- **机甲实验室**　点「检视机甲」让托台滑出。左右拖动转向，或切换左下角的四个视角。点「放大细节」后上下拖动，能从面甲看到护足。「潮卫」目前供近距离检视，暂不支持穿戴和战斗。
+- **值班室与生态室**　选择 D08，在值班室靠近隔离门，点「开启隔离门」。沿水培架走到舷窗，再循琥珀色光带回到客梯。
+- **悬海观测室**　从窗前看列车驶过，切换昼夜后回广场，城市会保留你刚选的时段。
+- **医疗室、健身房和作战指挥室**　进入房间后用右下角按钮操作扫描拱、跑带或战术球。
+
+以上四张图取自 1.0.20 的 UE 5.8 移动预览。详见[舰内步行路线与操作](Tools/Interior/README.md)。
 
 ## 带着问题去飞
 
@@ -24,13 +45,15 @@
 
 ## 开始漫游
 
-**手机试玩**　下载 APK 并在支持 ASTC 的 ARM64 Android 设备上安装。这是本地 LayerClearPort 原版开发包（841,897,323 字节，约 802.90 MiB），使用测试签名，已内置全部游戏数据。可用 `Get-FileHash ./ArkSpaceVoyage-0.1.0-Android-arm64.apk -Algorithm SHA256` 对照 [SHA-256 校验值](https://github.com/SucreWu/ArkSpaceVoyage-V2/releases/download/v0.1.0/SHA256SUMS.txt)。
+**手机安装**　只需下载 APK，全部游戏数据已内置。1.0.20 是 ARM64、ASTC 的 Android 开发包，使用测试签名。更新前请备份存档，直接打开 APK 选择更新。如果系统提示签名冲突，请保留原安装和数据。
+
+**适配圆角屏**　在母港右上角的「设置」中调节按钮大小。可选 100%、110%、120%、130%、140%，默认 120%。按钮会避开屏幕四角，设置在本机保存。
 
 **第一次穿越**　进入河外星系，选中仙女座并关闭面板，点「穿越旋臂」。推动摇杆可接管驾驶，松手悬停，点「续飞」回到航线。不同天体的按钮名称随路线变化。拍照后可从相册回到当时的位置。
 
-**打开工程**　把 UE 工程包解压到空目录，进入 `ArkSpaceVoyage.uproject` 所在目录，[编译编辑器模块](#编译源码)后打开工程。包内含 10 张地图、网格、贴图、材质、动画及 15 份星表。保留原始 UE 资产及其导入记录，无需 Blender 母版即可运行现有场景。
+**打开完整工程**　把 UE 工程包解压到空目录，进入 `ArkSpaceVoyage.uproject` 所在目录，[编译编辑器模块](#编译源码)后打开工程。包内含同版源码和 1,794 个资源文件，包括 10 张地图、15 份星表、舰内场景布局和三张初始明信片。运行已有场景无需安装 Blender。
 
-**只有源码时**　GitHub 的 Code → Download ZIP、自动生成的 Source code 和 `git clone` 均不包含运行资源。在 v0.1.0 源码根目录用 PowerShell 7 执行 `./Tools/GetGameContent.ps1`，脚本会下载对应的工程包、核对 SHA-256 并仅提取 `Content/Voyage`。已有工程包时，可用 `./Tools/GetGameContent.ps1 -Archive ../ArkSpaceVoyage-0.1.0-UE5.8.zip` 离线提取。脚本会保留已有资源并停止，避免覆盖你的修改。
+**只有源码时**　GitHub 的 Code → Download ZIP、自动生成的 Source code 和 `git clone` 均不含 `Content/Voyage`。在新克隆的工程里运行下方下载脚本即可补齐。已有完整工程包时，也可以执行 `./Tools/GetGameContent.ps1 -Archive ../ArkSpaceVoyage-1.0.20-UE5.8.zip` 离线提取。脚本先核对 SHA-256，遇到已有资源目录时会停止，保护本地修改。
 
 ## 36 站观测手册
 
@@ -105,8 +128,9 @@
 在 Windows 上准备 Unreal Engine 5.8、Visual Studio 2022 的 C++ 工具链、Windows SDK、.NET Framework SDK 4.6 或更高版本，以及 PowerShell 7。开发时使用 UE 5.8.4。编译 C++ 模块不需要安装 Blender 或 Python 第三方包。
 
 ```powershell
-git clone https://github.com/SucreWu/ArkSpaceVoyage-V2.git
+git clone --branch v1.0.20 https://github.com/SucreWu/ArkSpaceVoyage-V2.git
 Set-Location ArkSpaceVoyage-V2
+./Tools/GetGameContent.ps1
 ./Tools/BuildEditor.ps1
 ```
 
@@ -130,6 +154,10 @@ $env:UE_ROOT = (Resolve-Path '../UE_5.8').Path
 | [ArkCameraPawnStars.cpp](Source/ArkSpaceVoyage/Private/ArkCameraPawnStars.cpp) | 星点数据、局部体积与全景过渡 |
 | [ArkSurveySubsystem.cpp](Source/ArkSpaceVoyage/Private/ArkSurveySubsystem.cpp) | 勘察任务、发现记录与相册 |
 | [SArkVoyageHUDWidget.cpp](Source/ArkSpaceVoyage/Private/SArkVoyageHUDWidget.cpp) | Slate 界面、航线入口与触控反馈 |
+| [ArkHudLayout.h](Source/ArkSpaceVoyage/Private/ArkHudLayout.h) | 圆角屏安全边距、按钮缩放与点击区域 |
+| [ArkCameraPawnInterior.cpp](Source/ArkSpaceVoyage/Private/ArkCameraPawnInterior.cpp) | 进舰、步行、舱段切换和原位返回 |
+| [ArkCityStage.cpp](Source/ArkSpaceVoyage/Private/ArkCityStage.cpp) · [ArkCrewPose.cpp](Source/ArkSpaceVoyage/Private/ArkCrewPose.cpp) | 悬海城装配、门牌和早餐亭双人动作 |
+| [ArkRoomSet.cpp](Source/ArkSpaceVoyage/Private/ArkRoomSet.cpp) · [ArkSuitStand.cpp](Source/ArkSpaceVoyage/Private/ArkSuitStand.cpp) | 舱室布局、设备交互和机甲检视 |
 | [Tools](Tools) | 地图构建、资产导入、Android 打包及游戏内回归检查 |
 | [ArtSource](ArtSource) | Blender 建模、资产导出及纹理处理脚本 |
 
@@ -144,7 +172,7 @@ $env:UE_ROOT = (Resolve-Path '../UE_5.8').Path
 | `ArtSource/Blender/`、`ArtSource/Derived/` | 模型母版、纹理及中间产物，与同目录的公开脚本配合使用 |
 | `docs/art/` | 部分烘焙脚本引用的分批观测图 |
 
-使用资产脚本时，先查看脚本顶部的输入、输出和依赖。导入或重建关卡会写入本地资源，建议在副本中运行。
+Git 只收录制作脚本和代码，UE 运行资产随完整工程包提供。Blender 模型母版、交换模型和中间制作文件均保留在本地。[舱室制作说明](Tools/Interior/CabinRooms/README.md)与[早餐亭动作说明](Tools/Interior/CityCrew/README.md)中的重建步骤需要另备原件。导入或重建关卡会写入本地资源，建议在副本中运行。
 
 - 引用 `bpy` 的脚本在 Blender 内运行。体积烘焙还会用到 OpenVDB 和 NumPy。
 - 引用 `unreal` 的脚本在 UE 编辑器的 PythonScriptPlugin 中运行。部分网格复验还需 Geometry Script。

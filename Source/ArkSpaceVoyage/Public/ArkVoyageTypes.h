@@ -102,6 +102,11 @@ struct FArkPhotoReplayRecord
 {
     GENERATED_BODY()
 
+    // 旧版星碑只记录机位，保留空编号、零序号，不猜测同秒照片的对应关系。
+    FString PhotoId;
+    int32 Sequence = 0;
+    FString ImageName;
+
     UPROPERTY(BlueprintReadOnly)
     FString SectorMapPath;
 

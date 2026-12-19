@@ -1,0 +1,46 @@
+// 潮卫检修甲。法线贴图已在材质图中转换到世界空间。三个纹理采样与现有短舱共用。
+float3 n = normalize(SurfaceWS.xyz);
+float3 v = normalize(EyeDir.xyz);
+float3 r = reflect(-v,n);
+float paint = 1.-step(.25,abs(Roles.y-1.));
+float glass = step(1.75,Roles.y);
+float led = step(.01,Roles.x);
+float3 pigment = Pigment.rgb * lerp(float3(.87,.78,.71),float3(.48,1.55,1.19),paint);
+float m = saturate(Packed.b);
+float rough = clamp(Packed.g,.19,.89);
+float ao = saturate(Baked.x*Packed.r);
+float open = .12+.88*ao*ao;
+float gloss = saturate(1.-rough+.12*paint);
+float3 warm = float3(1.08,.89,.74);
+float3 cool = float3(.55,.825,1.09);
+float top = saturate(.5+.5*n.z);
+float key = saturate(dot(n,normalize(float3(-.65,-.5,.81))));
+float3 diffuse = lerp(float3(.128,.154,.19),float3(.72,.823,.935),top);
+diffuse += (.24+.47*key)*key*warm+.175*saturate(n.y)*cool;
+diffuse += .15*saturate(Baked.y);
+float3 body = pigment*diffuse*(1.-.56*m)*open;
+
+// 天花柔光箱、左右两条检修灯带和地面反射。调整模糊宽度，使小零件在运动时也有连续高光。
+float blur = .027+.25*rough*rough;
+float skylight = smoothstep(.22,.96,r.z);
+float band = 1.-smoothstep(.11,.16+blur,abs(r.z-.716));
+float tube = 1.-smoothstep(.014,.027+blur,abs(r.z-.804));
+float sides = 1.-smoothstep(.047,.072+blur,abs(r.y+.656));
+float slit = 1.-smoothstep(.006,.018+blur,abs(r.y-.594));
+float horizon = 1.-smoothstep(.034,.085+blur,abs(r.z+.35));
+float rack = saturate(.34-.72*r.x);
+float3 env = lerp(float3(.079,.09,.113),float3(.78,.91,1.09),skylight);
+env += float3(.165,.168,.172)*smoothstep(.5,.95,-r.z);
+env += rack*(warm*(1.4*band+2.1*tube)+cool*2.08*sides+warm*1.85*slit+cool*.46*horizon);
+float3 f0 = lerp(float3(.042,.047,.056),pigment,m);
+f0 += paint*.048;
+float edge = 1.-saturate(dot(n,v));
+float f = edge*edge*edge*edge*edge;
+float3 finish = lerp(f0,float3(.88,.91,.98),f);
+float3 reflected = env*finish*(.16+1.45*gloss*gloss)*(.24+.76*ao);
+float3 rgb = body + reflected + cool*(.035+.069*paint)*edge*edge*open;
+float visor = (1.-smoothstep(.0,.022+blur,abs(r.y-.35)))*.22;
+rgb = lerp(rgb,float3(.002,.005,.009)+(.023*env+visor*cool+.11*f)*ao,glass);
+float day = saturate(Cycle);
+rgb *= lerp(float3(.54,.69,.83),float3(1.,1.,1.),day);
+return lerp(rgb,Pigment.rgb*max(0.,Roles.x)*float3(.39,1.,1.),led);

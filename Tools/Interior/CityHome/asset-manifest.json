@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "art_direction_brief": "../README.md",
+  "assets": [
+    {
+      "id": "T_CityWayfinding",
+      "role": "悬海城三处门楣与两处梯厢标注，按进舰朝向左金右绿蓝区分",
+      "path": "ArtSource/Blender/Interior/v019_Tide/Signs/T_CityWayfinding.png",
+      "status": "已核对图集、客梯实景与两条回程",
+      "technical": {
+        "dimensions": "1024x1024",
+        "alpha": false,
+        "frames": 1,
+        "anchor": "面板中心",
+        "filtering": "继承世界纹理组的过滤，按简单平均生成多级纹理",
+        "atlas": {
+          "原点": "左上",
+          "范围": [
+            8,
+            16,
+            1008,
+            168
+          ],
+          "行距": 200,
+          "顺序": [
+            "D08 生态室",
+            "LAB 机甲实验室",
+            "D07 个人舱",
+            "值班室至生态室",
+            "机甲实验室横牌与独立 LAB 字区"
+          ],
+          "末行像素": [
+            [
+              8,
+              850,
+              607,
+              949
+            ],
+            [
+              624,
+              818,
+              1015,
+              981
+            ]
+          ]
+        },
+        "collision": false,
+        "scale": "两块主门楣宽 3.03 米，住宅门楣宽 2.7 米，梯内标识宽 2.1 米",
+        "mesh": "ArkCityStage.cpp / AddDirections",
+        "material": "M_CabinPhoto",
+        "uri": "/Game/Voyage/Interior/SuspendedCity/Signs/T_CityWayfinding"
+      },
+      "visual_locks": [
+        "沿用深青金属底色与暖白文字",
+        "编号与目的地并列，使用萌芽、面甲和住宅轮廓",
+        "绿色 D08，蓝色 LAB，暖金 D07",
+        "实验室内门的旧编号用 LAB 牌面替换，不新增动态灯光"
+      ],
+      "source": {
+        "kind": "程序化门牌排版",
+        "url_or_tool": "Tools/Interior/CityHome/city_labels.py",
+        "creator": "ArkSpaceVoyage 工程内排版",
+        "created_at": "2026-12-19",
+        "license": "Apache-2.0",
+        "attribution": "Droid Sans Fallback 2.55b，Google Corporation 2006。Roboto Bold 1.00000，Google 2011。字体来自本工程使用的 UE 5.8 Engine/Content/Slate/Fonts，未复制字体文件。",
+        "license_files": [
+          "Engine/Source/ThirdParty/Licenses/AndroidOpenSourceProject_License.txt",
+          "Engine/Source/ThirdParty/Licenses/ROBOTO_License.txt"
+        ],
+        "prompt_or_source_record": "直接由程序排中文和数字，附加几何符号。三处门楣、两处梯内说明统一打包。"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "工程自检，待用户体验",
+        "notes": "复查外廊、门口和梯内斜视，实验室文字与 LAB 编号均清晰。",
+        "sha256": "7841cb5317a660e9cffb0c493308920abc4221dd7cc9f463564823579f3f5e22"
+      }
+    }
+  ]
+}

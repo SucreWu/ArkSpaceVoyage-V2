@@ -25,6 +25,24 @@ __pycache__/
 /docs/art/
 /docs/plans/
 
+# Blender 母版、自动备份和交换模型只保留在制作端。
+*.[bB][lL][eE][nN][dD]
+*.[bB][lL][eE][nN][dD][0-9]*
+*.[bB][lL][eE][nN][dD]@
+*.[bB][lL][eE][nN][dD].*
+*.fbx
+*.glb
+*.gltf
+*.obj
+*.dae
+*.abc
+*.usd
+*.usda
+*.usdc
+*.usdz
+*.stl
+*.arm
+
 # 私有配置、签名文件和本地安装包。
 .env
 .env.*

@@ -68,7 +68,7 @@ do {
         $command = $current | Select-String -Pattern ('adb am start command line override:\s*' + [regex]::Escape($ueCommandLine) + '\s*$') | Select-Object -Last 1
         $rhi = $current | Select-String -Pattern 'verbatimrhiname="(Vulkan|OpenGL)"' | Select-Object -Last 1
         $level = $current | Select-String -CaseSensitive -Pattern ('LogLoad:.*Took .* seconds to LoadMap\(' + [regex]::Escape($mapPath) + '\)') | Select-Object -Last 1
-        $module = $current | Select-String -Pattern '\bLogArkSpaceVoyage:\s*Display:\s*月舰原生游戏模块已启动\s*$' | Select-Object -Last 1
+        $module = $current | Select-String -Pattern '\bLogArkSpaceVoyage:\s*Display:\s*月舰原生游戏模块已启动(?:（[^）]*）)?\s*$' | Select-Object -Last 1
         if ($command -and $rhi -and $module -and $level) {
             $actual = $rhi.Matches[0].Groups[1].Value
             if ($actual -ne $Backend) { throw "请求 $Backend，游戏实际创建了 $actual，记录在 $run" }

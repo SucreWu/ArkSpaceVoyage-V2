@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "ArkVoyageTypes.h"
+#include "ArkCabinStop.h"
 #include "ArkCameraPawn.generated.h"
 
 class UCameraComponent;
@@ -13,6 +14,7 @@ class UStaticMesh;
 class UStaticMeshComponent;
 
 struct FArkDeepPath;
+struct FArkCabin;
 
 struct FArkX09ArcEntry
 {
@@ -54,6 +56,41 @@ public:
 
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+    UFUNCTION(BlueprintPure, Category = "ArkInterior")
+    bool IsAboard() const { return Cabin.IsValid(); }
+    UFUNCTION(BlueprintPure, Category = "ArkInterior")
+    bool CanBoard() const;
+    UFUNCTION(BlueprintCallable, Category = "ArkInterior")
+    void ToggleBoarding();
+    UFUNCTION(BlueprintCallable, Category = "ArkInterior")
+    void UseCabin();
+
+    UFUNCTION(BlueprintCallable, Category = "ArkInterior")
+    void ToggleCabinGuide();
+    UFUNCTION(BlueprintPure, Category = "ArkInterior")
+    bool CabinGuideOpen() const;
+    UFUNCTION(BlueprintCallable, Category = "ArkInterior")
+    bool VisitCabin(EArkCabinStop Stop);
+    UFUNCTION(BlueprintPure, Category = "ArkInterior")
+    bool CanInspectSuit() const;
+    UFUNCTION(BlueprintPure, Category = "ArkInterior")
+    bool InspectingSuit() const;
+    UFUNCTION(BlueprintCallable, Category = "ArkInterior")
+    void ToggleSuitView();
+    UFUNCTION(BlueprintCallable, Category = "ArkInterior")
+    void AimSuit(float Degrees);
+    FString CabinGuideLabel() const;
+
+    UFUNCTION(BlueprintPure, Category = "ArkInterior")
+    FString DeckName() const;
+    UFUNCTION(BlueprintPure, Category = "ArkInterior")
+    FString CabinAction() const;
+    UFUNCTION(BlueprintPure, Category = "ArkInterior")
+    FString CabinTip() const;
+    FString RoutePhase() const;
+    float LiftFade() const;
 
     // 触控与镜头控制
     UFUNCTION(BlueprintCallable, Category = "ArkCamera")
@@ -199,10 +236,19 @@ public:
     void ShowHudToast(const FString& Message, bool bSuccess = true, float DurationSec = 2.6f) { ShowToast(Message, bSuccess, DurationSec); }
 
 private:
+    TSharedPtr<FArkCabin> Cabin;
+    void WalkCabin(float DeltaSeconds);
+    void TurnCabin(float Yaw, float Pitch);
+    void LeaveCabin();
     bool BuildStellarLayer(const FString& Code, const FVector& Center, const FQuat& Rotation);
 
     UPROPERTY(Transient)
     TObjectPtr<class UProceduralMeshComponent> StellarLayer;
+
+    UPROPERTY(Transient)
+    TObjectPtr<class UProceduralMeshComponent> PreviousStarLayer;
+
+    TSharedPtr<struct FStreamableHandle> RegionStarPreload;
 
     void PrepareRegionView(AActor* Body);
     void UpdateRegionView(float DeltaSeconds);

@@ -12,6 +12,49 @@
 #include "Misc/CoreDelegates.h"
 #include "Misc/PackageName.h"
 #include "Widgets/SWeakWidget.h"
+#include "DynamicRHI.h"
+#include "RenderTimer.h"
+#include "Misc/CommandLine.h"
+
+// 仅在显式采样时按段批量输出。固定步长预览用真实墙钟间隔，GPU 不支持计时则记零。
+struct FArkRouteStats
+{
+    double Previous = 0;
+    double Start = 0;
+    bool bAboard = false;
+    FString Phase;
+    FString Samples;
+
+    void Flush()
+    {
+        if (Samples.IsEmpty()) return;
+        UE_LOG(LogTemp, Display, TEXT("漫游采样 场景=%s 常驻=%.1f 帧=%s"), *Phase,
+            FPlatformMemory::GetStats().UsedPhysical/1048576.0, *Samples);
+        Samples.Reset();
+    }
+
+    void Record(const AArkCameraPawn& View)
+    {
+        const double Now = FPlatformTime::Seconds();
+        if (Previous > 0)
+        {
+            const FString Scene = bAboard != View.IsAboard() ?
+                FString(bAboard ? TEXT("离舰") : TEXT("进舰")) : View.RoutePhase();
+            if (Scene != Phase || Now-Start>=1 || Samples.Len()>780)
+            {
+                Flush();
+                Start = Now;
+                Phase = Scene;
+            }
+            if (!Samples.IsEmpty()) Samples.AppendChar(',');
+            Samples.Appendf(TEXT("%.2f/%.2f/%.2f/%.2f"), (Now-Previous)*1000,
+                FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime),
+                FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()));
+        }
+        bAboard = View.IsAboard();
+        Previous = Now;
+    }
+};
 
 AArkVoyagePlayerController::AArkVoyagePlayerController()
 {
@@ -47,6 +90,9 @@ void AArkVoyagePlayerController::BeginPlay()
     MountMobileHUD();
     if (IsLocalController())
     {
+#if !UE_BUILD_SHIPPING
+        if (FParse::Param(FCommandLine::Get(), TEXT("ArkRouteStats"))) RouteStats = MakeShared<FArkRouteStats>();
+#endif
         FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(this, &AArkVoyagePlayerController::SuspendForInterruption);
         FCoreDelegates::ApplicationWillEnterBackgroundDelegate.AddUObject(this, &AArkVoyagePlayerController::SuspendForInterruption);
     }
@@ -56,6 +102,7 @@ void AArkVoyagePlayerController::EndPlay(const EEndPlayReason::Type EndPlayReaso
 {
     FCoreDelegates::ApplicationWillDeactivateDelegate.RemoveAll(this);
     FCoreDelegates::ApplicationWillEnterBackgroundDelegate.RemoveAll(this);
+    if (RouteStats) RouteStats->Flush();
     UnmountMobileHUD();
     Super::EndPlay(EndPlayReason);
 }
@@ -134,6 +181,7 @@ FString AArkVoyagePlayerController::GetVoyageActionLabel() const
 
 void AArkVoyagePlayerController::ActivateVoyageAction()
 {
+    if (const auto* View = GetArkPawn(); View && View->IsAboard()) return;
     if (MobileHUDWidget.IsValid() && (MobileHUDWidget->HasOpenPanel() || MobileHUDWidget->IsFullscreenMode())) return;
     if (AArkCameraPawn* PawnView = GetArkPawn(); PawnView && PawnView->HasRegionView())
     {
@@ -148,6 +196,28 @@ void AArkVoyagePlayerController::ActivateVoyageAction()
     }
     const TOptional<EArkSolarBody> Target = GetGuidedDestination();
     if (Target.IsSet()) WarpToSolarBody(Target.GetValue());
+}
+
+void AArkVoyagePlayerController::ToggleBoarding()
+{
+    AArkCameraPawn* View = GetArkPawn();
+    if (!View || (!View->IsAboard() && !View->CanBoard())) return;
+    if (MobileHUDWidget.IsValid() && MobileHUDWidget->HasOpenPanel()) return;
+    SetFullscreenMode(false);
+    InterruptPhoto();
+    ClearDrivingInput();
+    View->ToggleBoarding();
+}
+
+void AArkVoyagePlayerController::InterruptPhoto()
+{
+    if (UGameInstance* GI = GetGameInstance())
+    {
+        if (UArkSurveySubsystem* Survey = GI->GetSubsystem<UArkSurveySubsystem>())
+        {
+            Survey->InterruptPhoto();
+        }
+    }
 }
 
 void AArkVoyagePlayerController::ClearDrivingInput()
@@ -168,9 +238,10 @@ void AArkVoyagePlayerController::ClearDrivingInput()
 
 void AArkVoyagePlayerController::SuspendForInterruption()
 {
+    InterruptPhoto();
     if (MobileHUDWidget.IsValid()) MobileHUDWidget->CancelPanelResume();
     ClearDrivingInput();
-    if (AArkCameraPawn* CameraPawn = GetArkPawn()) CameraPawn->SuspendLocalTour();
+    if (AArkCameraPawn* CameraPawn = GetArkPawn(); CameraPawn && !CameraPawn->IsAboard()) CameraPawn->SuspendLocalTour();
 }
 
 void AArkVoyagePlayerController::FlushPressedKeys()
@@ -185,9 +256,14 @@ bool AArkVoyagePlayerController::InputKey(const FInputKeyEventArgs& Params)
     {
         if (Params.Event == IE_Pressed)
         {
-            bBackKeyHandled = MobileHUDWidget->IsFullscreenMode() || MobileHUDWidget->HasOpenPanel();
+            AArkCameraPawn* View = GetArkPawn();
+            const bool bAboard = View && View->IsAboard();
+            bBackKeyHandled = MobileHUDWidget->IsFullscreenMode() || MobileHUDWidget->HasOpenPanel() || bAboard;
             if (MobileHUDWidget->IsFullscreenMode()) MobileHUDWidget->SetFullscreenMode(false);
             else if (MobileHUDWidget->HasOpenPanel()) MobileHUDWidget->ClosePanel(true);
+            else if (bAboard && View->CabinGuideOpen()) View->ToggleCabinGuide();
+            else if (bAboard && View->InspectingSuit()) View->ToggleSuitView();
+            else if (bAboard) ToggleBoarding();
         }
         if (bBackKeyHandled)
         {
@@ -200,6 +276,25 @@ bool AArkVoyagePlayerController::InputKey(const FInputKeyEventArgs& Params)
 
 void AArkVoyagePlayerController::PrepareForTravel()
 {
+    InterruptPhoto();
+    // OpenLevel 在下一帧执行。同帧点回本图时，仅撤销本控制器刚发出的旧跃迁。
+    if (!PendingSectorPath.IsEmpty())
+    {
+        FWorldContext* Context = GEngine ? GEngine->GetWorldContextFromWorld(GetWorld()) : nullptr;
+        if (Context && Context->TravelURL.Equals(PendingSectorPath, ESearchCase::IgnoreCase))
+        {
+            Context->TravelURL.Reset();
+            if (UGameInstance* GI = GetGameInstance())
+            {
+                if (UArkSurveySubsystem* Survey = GI->GetSubsystem<UArkSurveySubsystem>())
+                {
+                    FArkPhotoReplayRecord CancelledReplay;
+                    Survey->ConsumePendingReplay(CancelledReplay);
+                }
+            }
+        }
+        PendingSectorPath.Reset();
+    }
     if (MobileHUDWidget.IsValid()) MobileHUDWidget->ClosePanel(false);
     ClearDrivingInput();
 }
@@ -207,8 +302,8 @@ void AArkVoyagePlayerController::PrepareForTravel()
 void AArkVoyagePlayerController::SwitchToSector(EArkSectorKind TargetSector)
 {
     PrepareForTravel();
-    const FString MapPath = UArkSurveySubsystem::GetMapPathForSector(TargetSector);
-    UGameplayStatics::OpenLevel(this, FName(*MapPath));
+    PendingSectorPath = UArkSurveySubsystem::GetMapPathForSector(TargetSector);
+    UGameplayStatics::OpenLevel(this, FName(*PendingSectorPath));
 }
 
 void AArkVoyagePlayerController::WarpToSolarBody(EArkSolarBody TargetBody)
@@ -365,13 +460,15 @@ void AArkVoyagePlayerController::ReplayArchivePhoto(int32 ArchiveIndex)
     else
     {
         Survey->QueueReplayRecord(ArchiveIndex);
-        UGameplayStatics::OpenLevel(this, FName(*TargetRecord.SectorMapPath));
+        PendingSectorPath = TargetRecord.SectorMapPath;
+        UGameplayStatics::OpenLevel(this, FName(*PendingSectorPath));
     }
 }
 
 void AArkVoyagePlayerController::PlayerTick(float DeltaTime)
 {
     Super::PlayerTick(DeltaTime);
+    if (const auto* View = GetArkPawn(); RouteStats && View) RouteStats->Record(*View);
 
     if (DeltaTime > 0.0001f)
     {
@@ -393,7 +490,29 @@ void AArkVoyagePlayerController::HandleDesktopFallbackInput()
     }
     if (MobileHUDWidget.IsValid() && MobileHUDWidget->HasOpenPanel()) return;
 
-    // Windows 预览兼容：鼠标左键拖转、滚轮缩放、WASD/QE 飞行、空格快门
+    if (ArkPawn->InspectingSuit() && WasInputKeyJustPressed(EKeys::Escape))
+    {
+        ArkPawn->ToggleSuitView();
+        return;
+    }
+    if (ArkPawn->CabinGuideOpen())
+    {
+        if (WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::M)) ArkPawn->ToggleCabinGuide();
+        return;
+    }
+    if (ArkPawn->IsAboard() && WasInputKeyJustPressed(EKeys::M) && (!MobileHUDWidget.IsValid() || !MobileHUDWidget->IsFullscreenMode()))
+    {
+        ArkPawn->ToggleCabinGuide();
+        return;
+    }
+    if (WasInputKeyJustPressed(EKeys::B))
+    {
+        ToggleBoarding();
+        return;
+    }
+
+    // 舱内共用鼠标拖转与移动，屏蔽舱外镜头和摄影快捷键。
+    const bool bAboard = ArkPawn->IsAboard();
     float MouseX = 0.0f, MouseY = 0.0f;
     if (GetMousePosition(MouseX, MouseY))
     {
@@ -414,11 +533,11 @@ void AArkVoyagePlayerController::HandleDesktopFallbackInput()
         LastMousePos = CurPos;
     }
 
-    if (WasInputKeyJustPressed(EKeys::MouseScrollUp))
+    if (!bAboard && WasInputKeyJustPressed(EKeys::MouseScrollUp))
     {
         ArkPawn->AdjustZoomStep(1.0f);
     }
-    else if (WasInputKeyJustPressed(EKeys::MouseScrollDown))
+    else if (!bAboard && WasInputKeyJustPressed(EKeys::MouseScrollDown))
     {
         ArkPawn->AdjustZoomStep(-1.0f);
     }
@@ -438,7 +557,11 @@ void AArkVoyagePlayerController::HandleDesktopFallbackInput()
         ArkPawn->SetMoveStickInput(FVector2D::ZeroVector);
     }
 
-    if (IsInputKeyDown(EKeys::E))
+    if (bAboard)
+    {
+        if (WasInputKeyJustPressed(EKeys::E) && !ArkPawn->CabinAction().IsEmpty()) ArkPawn->UseCabin();
+    }
+    else if (IsInputKeyDown(EKeys::E))
     {
         ArkPawn->SetAltitudeInput(1.0f);
     }
@@ -451,7 +574,7 @@ void AArkVoyagePlayerController::HandleDesktopFallbackInput()
         ArkPawn->SetAltitudeInput(0.0f);
     }
 
-    if (WasInputKeyJustPressed(EKeys::SpaceBar))
+    if (!bAboard && WasInputKeyJustPressed(EKeys::SpaceBar))
     {
         ArkPawn->CaptureShutterPhoto();
     }
@@ -464,7 +587,7 @@ void AArkVoyagePlayerController::HandleDesktopFallbackInput()
             MobileHUDWidget->SetFullscreenMode(!MobileHUDWidget->IsFullscreenMode());
         }
     }
-    if (WasInputKeyJustPressed(EKeys::R))
+    if (!bAboard && WasInputKeyJustPressed(EKeys::R))
     {
         ArkPawn->ResetActiveViewToInitial();
     }
@@ -544,7 +667,7 @@ bool AArkVoyagePlayerController::InputTouch(
                 TArray<FVector2D> Pts;
                 ActiveViewportTouches.GenerateValueArray(Pts);
                 const float NewDist = FVector2D::Distance(Pts[0], Pts[1]);
-                if (PreviousPinchDistance > 16.0f && NewDist > 16.0f)
+                if (!ArkPawn->IsAboard() && PreviousPinchDistance > 16.0f && NewDist > 16.0f)
                 {
                     const float Ratio = FMath::Clamp(NewDist / PreviousPinchDistance, 0.75f, 1.35f);
                     ArkPawn->ApplyPinchZoomFactor(Ratio);
@@ -556,6 +679,8 @@ bool AArkVoyagePlayerController::InputTouch(
     }
     else if (Type == ETouchType::Ended)
     {
+        // 中断后旧手指的抬起事件不属于下一轮操作。
+        if (!ActiveViewportTouches.Contains(TouchId)) return true;
         const bool bQuickTap = (ActiveViewportTouches.Num() == 1 && !bWasTwoFingerPinch && SingleTouchTotalMove < 22.0f);
         ActiveViewportTouches.Remove(TouchId);
         if (bQuickTap)
@@ -572,7 +697,7 @@ bool AArkVoyagePlayerController::InputTouch(
             {
                 LastQuickTapTimeSec = Now;
                 LastQuickTapPos = TouchLocation;
-                if (ArkPawn->GetTelemetry().Sector == EArkSectorKind::Lensing_X09)
+                if (!ArkPawn->IsAboard() && ArkPawn->GetTelemetry().Sector == EArkSectorKind::Lensing_X09)
                 {
                     ArkPawn->TrySelectX09ArcAtScreenPos(TouchLocation);
                 }

@@ -1,6 +1,9 @@
 #include "SArkVoyageHUDWidget.h"
 
 #include "ArkCameraPawn.h"
+#include "ArkHudLayout.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Misc/ConfigCacheIni.h"
 #include "ArkSurveySubsystem.h"
 #include "ArkVoyagePlayerController.h"
 #include "Engine/Engine.h"
@@ -22,15 +25,15 @@
 
 namespace
 {
-    const FLinearColor PanelBg(0.045f, 0.072f, 0.125f, 0.84f);
-    const FLinearColor PanelBorder(0.42f, 0.60f, 0.78f, 0.65f);
-    const FLinearColor AccentAmber(0.84f, 0.52f, 0.14f, 0.94f);
-    const FLinearColor AccentAmberBorder(1.0f, 0.78f, 0.36f, 0.92f);
-    const FLinearColor AccentCyan(0.14f, 0.54f, 0.72f, 0.92f);
-    const FLinearColor AccentCyanBorder(0.45f, 0.85f, 1.0f, 0.90f);
-    const FLinearColor ShutterReady(0.14f, 0.68f, 0.42f, 0.95f);
-    const FLinearColor BrakeRed(0.70f, 0.18f, 0.15f, 0.90f);
-    const FLinearColor BrakeBorder(1.0f, 0.48f, 0.42f, 0.85f);
+    const FLinearColor PanelBg(0.038f, 0.064f, 0.115f, 0.64f);
+    const FLinearColor PanelBorder(0.42f, 0.62f, 0.80f, 0.44f);
+    const FLinearColor AccentAmber(0.80f, 0.49f, 0.14f, 0.86f);
+    const FLinearColor AccentAmberBorder(1.0f, 0.78f, 0.36f, 0.78f);
+    const FLinearColor AccentCyan(0.12f, 0.48f, 0.66f, 0.82f);
+    const FLinearColor AccentCyanBorder(0.45f, 0.85f, 1.0f, 0.74f);
+    const FLinearColor ShutterReady(0.14f, 0.64f, 0.40f, 0.88f);
+    const FLinearColor BrakeRed(0.66f, 0.18f, 0.15f, 0.82f);
+    const FLinearColor BrakeBorder(1.0f, 0.48f, 0.42f, 0.72f);
     const FLinearColor TextPrimary(0.96f, 0.98f, 1.0f, 1.0f);
     const FLinearColor TextMuted(0.76f, 0.85f, 0.94f, 1.0f);
 
@@ -52,8 +55,8 @@ namespace
             ChildSlot
             [
                 SNew(SBox)
-                .WidthOverride(158.0f)
-                .HeightOverride(158.0f)
+                .WidthOverride(136.0f)
+                .HeightOverride(136.0f)
                 [
                     SNew(SOverlay)
                     + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 6, 0, 0)
@@ -70,6 +73,12 @@ namespace
 
         virtual FReply OnTouchStarted(const FGeometry& MyGeometry, const FPointerEvent& InTouchEvent) override
         {
+            // 第二根手指从摇杆区域起步也只能转向，不能夺走移动手指。
+            if (const auto* PC = OwnerController.Get(); bActive && PC && InputGeneration == PC->GetDrivingInputGeneration()
+                && ActivePointerIndex != InTouchEvent.GetPointerIndex())
+            {
+                return FReply::Unhandled();
+            }
             bActive = true;
             ActivePointerIndex = InTouchEvent.GetPointerIndex();
             if (auto* PC = OwnerController.Get()) InputGeneration = PC->GetDrivingInputGeneration();
@@ -127,6 +136,15 @@ namespace
         }
 
         virtual void OnMouseCaptureLost(const FCaptureLostEvent& CaptureLostEvent) override { ReleaseStick(); }
+
+        virtual void Tick(const FGeometry& Geometry, double Time, float DeltaTime) override
+        {
+            SCompoundWidget::Tick(Geometry, Time, DeltaTime);
+            if (const auto* PC = OwnerController.Get(); bActive && (!PC || InputGeneration != PC->GetDrivingInputGeneration()))
+            {
+                ReleaseStick();
+            }
+        }
 
         virtual int32 OnPaint(
             const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
@@ -202,23 +220,418 @@ namespace
     };
 }
 
-float SArkVoyageHUDWidget::GetResponsiveScale() const
+namespace
 {
-    if (GEngine && GEngine->GameViewport)
+    constexpr TCHAR HudSettings[] = TEXT("ArkVoyage.HUD");
+    constexpr TCHAR SizeKey[] = TEXT("ButtonPercent");
+
+    FMargin ReadSafeArea(FVector2D Size)
     {
-        FVector2D ViewportSize = FVector2D::ZeroVector;
-        GEngine->GameViewport->GetViewportSize(ViewportSize);
-        if (ViewportSize.Y > 100.0f)
+        if (!FSlateApplication::IsInitialized()) return FMargin(0.f);
+        auto& App = FSlateApplication::Get();
+        if (App.IsCustomSafeZoneSet())
         {
-            return FMath::Clamp(ViewportSize.Y / 560.0f, 1.0f, 2.8f);
+            const FMargin Ratio = App.GetCustomSafeZone();
+            // 引擎的自定义安全区按半屏归一化。
+            return FMargin(Ratio.Left * Size.X * .5, Ratio.Top * Size.Y * .5,
+                           Ratio.Right * Size.X * .5, Ratio.Bottom * Size.Y * .5);
         }
+        const auto& Display = App.GetCachedDisplayMetricsByRef();
+        if (Display.PrimaryDisplayWidth <= 0 || Display.PrimaryDisplayHeight <= 0) return FMargin(0.f);
+        const auto X = Size.X / Display.PrimaryDisplayWidth;
+        const auto Y = Size.Y / Display.PrimaryDisplayHeight;
+        const auto& Safe = Display.TitleSafePaddingSize;
+        return FMargin(Safe.X * X, Safe.Y * Y, Safe.Z * X, Safe.W * Y);
     }
-    return 1.25f;
+}
+
+void SArkVoyageHUDWidget::UpdateLayout(FVector2D LocalSize)
+{
+    FVector2D Pixels = FVector2D::ZeroVector;
+    if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(Pixels);
+    if (LocalSize.X < 1 || LocalSize.Y < 1) LocalSize = Pixels;
+    if (LocalSize.X < 1 || LocalSize.Y < 1) return;
+    const auto* View = GetView();
+    const bool bInside = View && View->IsAboard();
+    const float Height = Pixels.Y > 0. ? Pixels.Y : LocalSize.Y;
+    const float Base = FMath::Clamp(Height / (bInside ? 640.f : 760.f), .90f, 2.15f);
+    const auto Layout = ArkHud::Fit(LocalSize, Base, ButtonPercent, bInside, ReadSafeArea(LocalSize));
+    HudScale = Layout.Scale;
+    EdgeMargin = Layout.Margin;
+    Available = Layout.Available;
+}
+
+float SArkVoyageHUDWidget::GetPanelScale() const
+{
+    // 大档位的星图按整张面板收放，避免最右侧任务溢出。设置抽屉始终能看见尺寸选择器。
+    if (bStarMapDrawerOpen) return FMath::Min(1.f, static_cast<float>(Available.X / 928.));
+    if (!bOpticsDrawerOpen) return 1.f;
+    const bool bRibbon = bRibbonExpanded && GetRibbonToggleVisibility() == EVisibility::Visible;
+    return FMath::Clamp(static_cast<float>((Available.Y - (bRibbon ? 92. : 56.)) / 374.), .5f, 1.f);
+}
+
+FMargin SArkVoyageHUDWidget::GetToastMargin() const
+{
+    const bool bRibbon = bRibbonExpanded && GetRibbonToggleVisibility() == EVisibility::Visible;
+    const float Top = bCleanPhotoMode ? 0.f : (bRibbon ? 111.f : 72.f);
+    return FMargin(EdgeMargin.Left, EdgeMargin.Top + Top, EdgeMargin.Right, 0.f);
+}
+
+void SArkVoyageHUDWidget::SetButtonPercent(int32 Percent)
+{
+    const int32 Selected = ArkHud::CheckPercent(Percent);
+    if (Selected == ButtonPercent) return;
+    ButtonPercent = Selected;
+    UpdateLayout(GetCachedGeometry().GetLocalSize());
+    Invalidate(EInvalidateWidgetReason::Prepass);
+    // 按设备保存，切换地图和重开游戏均保留。避免调整按钮时重写相册、勘察进度或渲染分辨率。
+    if (GConfig && !GGameUserSettingsIni.IsEmpty())
+    {
+        GConfig->SetInt(HudSettings, SizeKey, ButtonPercent, GGameUserSettingsIni);
+        GConfig->Flush(false, GGameUserSettingsIni);
+    }
+}
+
+TSharedRef<SWidget> SArkVoyageHUDWidget::BuildSizePicker()
+{
+    const auto Options = SNew(SHorizontalBox);
+    for (const int32 Value : ArkHud::Percentages)
+    {
+        const auto Background = TAttribute<FSlateColor>::CreateLambda([this, Value]()
+        {
+            return FSlateColor(ButtonPercent == Value ? FLinearColor(.016f,.22f,.32f,1.f) : PanelBg);
+        });
+        const auto Outline = TAttribute<FSlateColor>::CreateLambda([this, Value]()
+        {
+            return FSlateColor(ButtonPercent == Value ? AccentCyanBorder : PanelBorder);
+        });
+        Options->AddSlot().FillWidth(1.f).Padding(Value == ArkHud::Percentages[0] ? 0.f : 4.f, 0.f, 0.f, 0.f)
+        [
+            BuildActionButton(FText::FromString(FString::Printf(TEXT("%d%%"), Value)),
+                FOnClicked::CreateLambda([this, Value]()
+                {
+                    SetButtonPercent(Value);
+                    return FReply::Handled();
+                }), Background, Outline, 60.f, 42.f, 13)
+        ];
+    }
+    return SNew(SVerticalBox)
+        + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,6)
+        [
+            SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+            [
+                SNew(STextBlock).Text(FText::FromString(TEXT("按钮大小")))
+                .Font(MakeArkFont(15)).ColorAndOpacity(TextPrimary)
+            ]
+            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+            [
+                SNew(STextBlock).Font(MakeArkFont(12, false)).ColorAndOpacity(AccentCyanBorder)
+                .Text_Lambda([this]()
+                {
+                    return FText::FromString(FString::Printf(TEXT("当前 %d%%  ·  默认 %d%%"),
+                        ButtonPercent, ArkHud::DefaultPercent));
+                })
+            ]
+        ]
+        + SVerticalBox::Slot().AutoHeight()
+        [ Options ];
+}
+
+AArkCameraPawn* SArkVoyageHUDWidget::GetView() const
+{
+    const auto* PC = OwnerController.Get();
+    return PC ? PC->GetArkPawn() : nullptr;
+}
+
+TSharedRef<SWidget> SArkVoyageHUDWidget::BuildCabinGuide()
+{
+    struct FStop
+    {
+        EArkCabinStop Stop;
+        const TCHAR* Caption;
+        const TCHAR* Detail;
+        FLinearColor Light;
+    };
+    const FStop Destinations[] = {
+        {EArkCabinStop::Suit, TEXT("机甲实验室"), TEXT("重装动力甲与检修"), FLinearColor(.26f,.79f,1.f)},
+        {EArkCabinStop::Med, TEXT("医疗室"), TEXT("诊疗床与扫描仪"), FLinearColor(.32f,.97f,.69f)},
+        {EArkCabinStop::Gym, TEXT("健身房"), TEXT("跑台与力量训练"), FLinearColor(1.f,.53f,.22f)},
+        {EArkCabinStop::Command, TEXT("作战指挥室"), TEXT("战术沙盘与指挥席"), FLinearColor(.52f,.72f,1.f)},
+        {EArkCabinStop::Annex, TEXT("值班室与生态室"), TEXT("D08  穿过隔离门"), FLinearColor(.47f,.85f,.52f)},
+        {EArkCabinStop::Vista, TEXT("悬海观测室"), TEXT("全景舷窗与昼夜观测"), FLinearColor(.62f,.84f,1.f)}
+    };
+    const auto* Plate = FCoreStyle::Get().GetBrush("WhiteBrush");
+    const auto Dismiss = FOnClicked::CreateLambda([this]()
+    {
+        if (auto* View = GetView(); View && View->CabinGuideOpen()) View->ToggleCabinGuide();
+        return FReply::Handled();
+    });
+    auto Choices = SNew(SUniformGridPanel).SlotPadding(FMargin(5));
+    int32 Index = 0;
+    for (const FStop& Row : Destinations)
+    {
+        Choices->AddSlot(Index % 2, Index / 2)
+        [
+            SNew(SButton).IsFocusable(false).ButtonStyle(FCoreStyle::Get(), "NoBorder")
+            .ContentPadding(0).HAlign(HAlign_Fill).VAlign(VAlign_Fill)
+            .OnClicked_Lambda([this, Stop = Row.Stop]()
+            {
+                if (auto* View = GetView(); View && View->CabinGuideOpen()) View->VisitCabin(Stop);
+                return FReply::Handled();
+            })
+            [
+                SNew(SBorder).BorderImage(Plate).BorderBackgroundColor(Row.Light).Padding(FMargin(3,0,0,0))
+                [
+                    SNew(SBorder).BorderImage(Plate).BorderBackgroundColor(FLinearColor(.024f,.056f,.093f,1))
+                    .Padding(FMargin(15,11))
+                    [
+                        SNew(SHorizontalBox)
+                        + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+                        [
+                            SNew(SVerticalBox)
+                            + SVerticalBox::Slot().AutoHeight()
+                            [
+                                SNew(STextBlock).Font(MakeArkFont(18)).ColorAndOpacity(TextPrimary)
+                                .Text(FText::FromString(Row.Caption))
+                            ]
+                            + SVerticalBox::Slot().AutoHeight().Padding(0,4,0,0)
+                            [
+                                SNew(STextBlock).Font(MakeArkFont(12,false)).ColorAndOpacity(TextMuted)
+                                .Text(FText::FromString(Row.Detail))
+                            ]
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+                        [
+                            SNew(STextBlock).Font(MakeArkFont(16)).ColorAndOpacity(Row.Light)
+                            .Text(FText::FromString(TEXT("→")))
+                        ]
+                    ]
+                ]
+            ]
+        ];
+        ++Index;
+    }
+    return SNew(SOverlay)
+        .Visibility_Lambda([this]()
+        {
+            const auto* View = GetView();
+            return !bCleanPhotoMode && View && View->CabinGuideOpen() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+        })
+        + SOverlay::Slot()
+        [
+            SNew(SButton).ButtonStyle(FCoreStyle::Get(), "NoBorder").ContentPadding(0)
+            .HAlign(HAlign_Fill).VAlign(VAlign_Fill).IsFocusable(false).OnClicked(Dismiss)
+            [
+                SNew(SBorder).BorderImage(Plate).BorderBackgroundColor(FLinearColor(.004f,.011f,.022f,.59f))
+            ]
+        ]
+        + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+        [
+            SNew(SBox).WidthOverride(548.f)
+            [
+                SNew(SBorder).BorderImage(Plate).BorderBackgroundColor(AccentCyanBorder).Padding(1)
+                [
+                    SNew(SBorder).BorderImage(Plate).BorderBackgroundColor(FLinearColor(.008f,.021f,.042f,1))
+                    .Padding(FMargin(14))
+                    [
+                        SNew(SVerticalBox)
+                        + SVerticalBox::Slot().AutoHeight().Padding(6,1,5,10)
+                        [
+                            SNew(SHorizontalBox)
+                            + SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+                            [
+                                SNew(STextBlock).Font(MakeArkFont(20)).ColorAndOpacity(TextPrimary)
+                                .Text(FText::FromString(TEXT("悬海城   /   舱室导航")))
+                            ]
+                            + SHorizontalBox::Slot().AutoWidth()
+                            [
+                                BuildActionButton(FText::FromString(TEXT("关闭")), Dismiss,
+                                    FSlateColor(PanelBg), FSlateColor(PanelBorder), 72, 40, 14)
+                            ]
+                        ]
+                        + SVerticalBox::Slot().AutoHeight()
+                        [ Choices ]
+                        + SVerticalBox::Slot().AutoHeight().Padding(6,10,6,3)
+                        [
+                            SNew(STextBlock).Font(MakeArkFont(13,false)).ColorAndOpacity(AccentCyanBorder)
+                            .Text(FText::FromString(TEXT("回城后保留出发时的位置与朝向")))
+                        ]
+                    ]
+                ]
+            ]
+        ];
+}
+
+TSharedRef<SWidget> SArkVoyageHUDWidget::BuildSuitAngles()
+{
+    // 与建模四视图使用同一组角度，近看时也可以直接切换。
+    const TCHAR* Names[] = {TEXT("正面"), TEXT("斜前"), TEXT("侧面"), TEXT("背面")};
+    const float Angles[] = {0.f, -38.f, -90.f, 180.f};
+    auto Grid = SNew(SVerticalBox).Visibility_Lambda([this]()
+    {
+        const auto* View = GetView();
+        return View && View->InspectingSuit() && !View->CabinAction().IsEmpty()
+            ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+    });
+    for (int32 Row = 0; Row < 2; ++Row)
+    {
+        auto Line = SNew(SHorizontalBox);
+        for (int32 Col = 0; Col < 2; ++Col)
+        {
+            const int32 Index = Row * 2 + Col;
+            const float Angle = Angles[Index];
+            Line->AddSlot().AutoWidth().Padding(0,0,5,0)
+            [
+                BuildActionButton(FText::FromString(Names[Index]), FOnClicked::CreateLambda([this, Angle]()
+                {
+                    if (auto* View = GetView()) View->AimSuit(Angle);
+                    return FReply::Handled();
+                }), FSlateColor(PanelBg), FSlateColor(AccentCyanBorder), 75.f, 51.f, 16)
+            ];
+        }
+        Grid->AddSlot().AutoHeight().Padding(0,5,0,0)[ Line ];
+    }
+    return Grid;
+}
+
+TSharedRef<SWidget> SArkVoyageHUDWidget::BuildCabinHud()
+{
+    return SNew(SOverlay)
+        .Visibility_Lambda([this]() {
+            const auto* View = GetView();
+            return !bCleanPhotoMode && View && View->IsAboard() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+        })
+        + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
+        [
+            SNew(SBorder).Visibility(EVisibility::HitTestInvisible)
+            .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+            .BorderBackgroundColor(AccentCyanBorder).Padding(FMargin(3, 0, 0, 0))
+            [
+                SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+                .BorderBackgroundColor(FLinearColor(0.014f, 0.028f, 0.058f, 0.92f)).Padding(FMargin(14, 9))
+                [
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight()
+                    [
+                        SNew(STextBlock).Font(MakeArkFont(16)).ColorAndOpacity(AccentCyanBorder)
+                        .Text_Lambda([this]() {
+                            const auto* View = GetView();
+                            return View ? FText::FromString(View->DeckName()) : FText::GetEmpty();
+                        })
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().Padding(0, 3, 0, 0)
+                    [
+                        SNew(STextBlock).Font(MakeArkFont(13, false)).ColorAndOpacity(TextPrimary)
+                        .WrapTextAt(360.0f)
+                        .Text_Lambda([this]() {
+                            const auto* View = GetView();
+                            return View ? FText::FromString(View->CabinTip()) : FText::GetEmpty();
+                        })
+                    ]
+                ]
+            ]
+        ]
+        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top)
+        [
+            SNew(SHorizontalBox)
+            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)
+            [
+                SNew(SBox).Visibility_Lambda([this]()
+                {
+                    const auto* View = GetView();
+                    return View && !View->CabinGuideLabel().IsEmpty() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+                })
+                [
+                    BuildActionButton(TAttribute<FText>::CreateLambda([this]()
+                    {
+                        const auto* View = GetView();
+                        return View ? FText::FromString(View->CabinGuideLabel()) : FText::GetEmpty();
+                    }), FOnClicked::CreateLambda([this]()
+                    {
+                        if (auto* View = GetView()) View->ToggleCabinGuide();
+                        return FReply::Handled();
+                    }), FSlateColor(FLinearColor(.017f,.167f,.224f,.96f)), FSlateColor(AccentCyanBorder), 121, 44, 15)
+                ]
+            ]
+            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)
+            [
+                BuildActionButton(FText::FromString(TEXT("全屏")), FOnClicked::CreateLambda([this]() {
+                    SetFullscreenMode(true);
+                    return FReply::Handled();
+                }), FSlateColor(PanelBg), FSlateColor(PanelBorder), 68.0f, 44.0f, 15)
+            ]
+            + SHorizontalBox::Slot().AutoWidth()
+            [
+                BuildActionButton(FText::FromString(TEXT("返回舱外")), FOnClicked::CreateLambda([this]() {
+                    if (auto* PC = OwnerController.Get()) PC->ToggleBoarding();
+                    return FReply::Handled();
+                }), FSlateColor(PanelBg), FSlateColor(AccentCyanBorder), 106.0f, 44.0f, 15)
+            ]
+        ]
+        + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom)
+        [
+            SNew(SDPIScaler).DPIScale(this, &SArkVoyageHUDWidget::GetFixedScale)
+            .Visibility_Lambda([this]()
+            {
+                const auto* View = GetView();
+                return View && View->InspectingSuit() ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible;
+            })
+            [ SNew(SArkVirtualStick).Controller(OwnerController) ]
+        ]
+        + SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(10, 0, 0, 14)
+        [ BuildSuitAngles() ]
+        + SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(0, 0, 10, 14)
+        [
+            SNew(SBox).Visibility_Lambda([this]() {
+                const auto* View = GetView();
+                return View && !View->CabinAction().IsEmpty() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+            })
+            [
+                SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight()
+                [
+                    SNew(SBox).Padding(0, 0, 0, 6).Visibility_Lambda([this]()
+                    {
+                        const auto* View = GetView();
+                        return View && View->CanInspectSuit() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+                    })
+                    [
+                        BuildActionButton(TAttribute<FText>::CreateLambda([this]()
+                        {
+                            const auto* View = GetView();
+                            return FText::FromString(View && View->InspectingSuit() ? TEXT("退出检视") : TEXT("检视机甲"));
+                        }), FOnClicked::CreateLambda([this]()
+                        {
+                            if (auto* View = GetView()) View->ToggleSuitView();
+                            return FReply::Handled();
+                        }), FSlateColor(FLinearColor(.018f, .193f, .248f, .96f)), FSlateColor(AccentCyanBorder), 156.f, 54.f, 17)
+                    ]
+                ]
+                + SVerticalBox::Slot().AutoHeight()
+                [
+                    BuildActionButton(TAttribute<FText>::CreateLambda([this]() {
+                        const auto* View = GetView();
+                        return View ? FText::FromString(View->CabinAction()) : FText::GetEmpty();
+                    }), FOnClicked::CreateLambda([this]() {
+                        if (auto* View = GetView(); View && View->IsAboard()) View->UseCabin();
+                        return FReply::Handled();
+                    }), FSlateColor(FLinearColor(0.10f, 0.23f, 0.32f, 0.94f)), FSlateColor(AccentAmberBorder), 156.0f, 54.0f, 17)
+                ]
+            ]
+        ];
 }
 
 void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
 {
     OwnerController = InArgs._Controller;
+    int32 SavedSize = ArkHud::DefaultPercent;
+    if (GConfig && !GGameUserSettingsIni.IsEmpty())
+    {
+        GConfig->GetInt(HudSettings, SizeKey, SavedSize, GGameUserSettingsIni);
+    }
+    ButtonPercent = ArkHud::CheckPercent(SavedSize);
+    UpdateLayout(FVector2D::ZeroVector);
 
     // 构建「★ 星图」左侧太阳系无裁切分栏面板（零滚动，一屏全显：全景 + 太阳 + 八大行星 + 7 卫星/冥王星）
     TSharedRef<SVerticalBox> SolarPanel = SNew(SVerticalBox)
@@ -378,6 +791,23 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
             SNew(SOverlay)
             .Visibility(EVisibility::SelfHitTestInvisible)
 
+            + SOverlay::Slot().Padding(TAttribute<FMargin>::CreateSP(this, &SArkVoyageHUDWidget::GetEdgeMargin))
+            [ BuildCabinHud() ]
+            + SOverlay::Slot()
+            [ BuildCabinGuide() ]
+            + SOverlay::Slot()
+            [
+                SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+                .Visibility_Lambda([this]() {
+                    const auto* View = GetView();
+                    return View && View->IsAboard() && View->LiftFade() > 0.f ? EVisibility::Visible : EVisibility::Collapsed;
+                })
+                .BorderBackgroundColor_Lambda([this]() {
+                    const auto* View = GetView();
+                    return FSlateColor(FLinearColor(0.002f, 0.005f, 0.011f, View ? View->LiftFade() : 0.f));
+                })
+            ]
+
             // 拍照快门闪白
             + SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
             [
@@ -390,50 +820,46 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
             // 中心精密光学准星（仅在 K09 裂冰 / X09 引力透镜配对时显示，全屏隐藏）
             + SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
             [
-                SNew(SBox)
-                .Visibility(this, &SArkVoyageHUDWidget::GetCrosshairVisibility)
+                SNew(SDPIScaler).DPIScale(this, &SArkVoyageHUDWidget::GetFixedScale)
                 [
-                    SNew(STextBlock)
-                    .Text(FText::FromString(TEXT("┼")))
-                    .Font(MakeArkFont(28, false))
-                    .ColorAndOpacity(FLinearColor(0.45f, 0.92f, 1.0f, 0.85f))
+                    SNew(SBox)
+                    .Visibility(this, &SArkVoyageHUDWidget::GetCrosshairVisibility)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("┼")))
+                        .Font(MakeArkFont(28, false))
+                        .ColorAndOpacity(FLinearColor(0.45f, 0.92f, 1.0f, 0.85f))
+                    ]
                 ]
-            ]
+                ]
 
-            // 全局顶中自动渐隐提示条（独立于主 HUD，常态位于天体栏正下方绝不遮挡按键，全屏时顶部居中提示 2.5s 后归零）
+            // 全局顶中自动渐隐提示条（独立于主 HUD，常态位于顶栏/天体栏正下方绝不遮挡按键，全屏时顶部居中提示 2.5s 后归零）
             + SOverlay::Slot()
             .HAlign(HAlign_Center)
             .VAlign(VAlign_Top)
-            .Padding(TAttribute<FMargin>::CreateLambda([this]() {
-                if (bCleanPhotoMode) return FMargin(0.0f, 22.0f, 0.0f, 0.0f);
-                const AArkVoyagePlayerController* PC = OwnerController.Get();
-                const AArkCameraPawn* CameraPawn = PC ? PC->GetArkPawn() : nullptr;
-                const bool bTourRibbon = bRibbonExpanded && CameraPawn &&
-                    (CameraPawn->HasLocalTour() || CameraPawn->HasDeepPath());
-                return FMargin(0.0f, bTourRibbon ? 165.0f : 108.0f, 0.0f, 0.0f);
-            }))
+            .Padding(TAttribute<FMargin>::CreateSP(this, &SArkVoyageHUDWidget::GetToastMargin))
             [
                 SNew(SBorder)
                 .Visibility(this, &SArkVoyageHUDWidget::GetToastVisibility)
                 .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
                 .BorderBackgroundColor(this, &SArkVoyageHUDWidget::GetToastBgColor)
-                .Padding(FMargin(18.0f, 10.0f))
+                .Padding(FMargin(12.0f, 6.0f))
                 [
                     SNew(STextBlock)
                     .Text(this, &SArkVoyageHUDWidget::GetToastText)
-                    .Font(MakeArkFont(16, true))
+                    .Font(MakeArkFont(13, true))
                     .ColorAndOpacity(TextPrimary)
                 ]
             ]
 
             // 主 HUD（点击「全屏」后 100% 隐藏全部实体按键与面板，双击屏幕任意处即恢复！）
             + SOverlay::Slot()
-            .Padding(FMargin(16.0f, 10.0f, 16.0f, 12.0f))
+            .Padding(TAttribute<FMargin>::CreateSP(this, &SArkVoyageHUDWidget::GetEdgeMargin))
             [
                 SNew(SVerticalBox)
                 .Visibility(this, &SArkVoyageHUDWidget::GetMainHudVisibility)
 
-                // 顶部栏：星图 + 四大航区（母港/太阳系/银河系/河外）+ 天体栏收放 + 右侧设置/星碑/操控收放/全屏
+                // 顶部栏：星图 + 四大航区（母港/太阳系/银河系/河外）+ 快捷上下切换/天体栏收放 + 右侧遥测/设置/星碑/操控收放/全屏
                 + SVerticalBox::Slot().AutoHeight()
                 [
                     SNew(SHorizontalBox)
@@ -442,7 +868,7 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
                     [
                         SNew(SHorizontalBox)
-                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 6, 0)
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
                         [
                             BuildActionButton(
                                 FText::FromString(TEXT("★ 星图")),
@@ -452,29 +878,71 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                                 }),
                                 TAttribute<FSlateColor>::CreateLambda([this]() { return FSlateColor(bStarMapDrawerOpen ? AccentAmber : AccentCyan); }),
                                 TAttribute<FSlateColor>::CreateLambda([this]() { return FSlateColor(bStarMapDrawerOpen ? AccentAmberBorder : AccentCyanBorder); }),
-                                90.0f, 44.0f, 16)
+                                72.0f, 32.0f, 13)
                         ]
-                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 6, 0)
-                        [ BuildSectorPill(EArkSectorKind::Mooring_E04, TEXT("母港"), 66.0f) ]
-                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 6, 0)
-                        [ BuildSectorPill(EArkSectorKind::SolarSystem_Cruise, TEXT("太阳系"), 78.0f) ]
-                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 6, 0)
-                        [ BuildSectorPill(EArkSectorKind::Galactic_Cruise, TEXT("银河系"), 78.0f) ]
-                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 6, 0)
-                        [ BuildSectorPill(EArkSectorKind::Extragalactic_Cruise, TEXT("河外"), 66.0f) ]
-                        + SHorizontalBox::Slot().AutoWidth()
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                        [ BuildSectorPill(EArkSectorKind::Mooring_E04, TEXT("母港"), 50.0f) ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                        [ BuildSectorPill(EArkSectorKind::SolarSystem_Cruise, TEXT("太阳系"), 60.0f) ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                        [ BuildSectorPill(EArkSectorKind::Galactic_Cruise, TEXT("银河系"), 60.0f) ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                        [ BuildSectorPill(EArkSectorKind::Extragalactic_Cruise, TEXT("河外"), 50.0f) ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
                         [
                             SNew(SBox)
                             .Visibility(this, &SArkVoyageHUDWidget::GetRibbonToggleVisibility)
                             [
-                                BuildActionButton(
-                                    TAttribute<FText>::CreateSP(this, &SArkVoyageHUDWidget::GetRibbonToggleLabel),
-                                    FOnClicked::CreateLambda([this]() {
-                                        bRibbonExpanded = !bRibbonExpanded;
-                                        return FReply::Handled();
-                                    }),
-                                    TAttribute<FSlateColor>::CreateLambda([this]() { return FSlateColor(bRibbonExpanded ? PanelBg : FLinearColor(0.10f, 0.24f, 0.36f, 0.90f)); }),
-                                    FSlateColor(AccentCyanBorder), 84.0f, 44.0f, 14)
+                                SNew(SHorizontalBox)
+                                + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                                [
+                                    BuildActionButton(
+                                        FText::FromString(TEXT("◀")),
+                                        FOnClicked::CreateLambda([this]() {
+                                            if (AArkVoyagePlayerController* PC = OwnerController.Get())
+                                            {
+                                                if (const AArkCameraPawn* Pawn = PC->GetArkPawn())
+                                                {
+                                                    const EArkSectorKind S = Pawn->GetTelemetry().Sector;
+                                                    if (S == EArkSectorKind::SolarSystem_Cruise) PC->StepSolarBody(-1);
+                                                    else if (S == EArkSectorKind::Galactic_Cruise) PC->StepGalacticBody(-1);
+                                                    else if (S == EArkSectorKind::Extragalactic_Cruise) PC->StepExtragalacticBody(-1);
+                                                }
+                                            }
+                                            return FReply::Handled();
+                                        }),
+                                        FSlateColor(PanelBg), FSlateColor(PanelBorder), 30.0f, 32.0f, 12)
+                                ]
+                                + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                                [
+                                    BuildActionButton(
+                                        TAttribute<FText>::CreateSP(this, &SArkVoyageHUDWidget::GetRibbonToggleLabel),
+                                        FOnClicked::CreateLambda([this]() {
+                                            bRibbonExpanded = !bRibbonExpanded;
+                                            return FReply::Handled();
+                                        }),
+                                        TAttribute<FSlateColor>::CreateLambda([this]() { return FSlateColor(bRibbonExpanded ? AccentCyan : PanelBg); }),
+                                        FSlateColor(AccentCyanBorder), 68.0f, 32.0f, 12)
+                                ]
+                                + SHorizontalBox::Slot().AutoWidth()
+                                [
+                                    BuildActionButton(
+                                        FText::FromString(TEXT("▶")),
+                                        FOnClicked::CreateLambda([this]() {
+                                            if (AArkVoyagePlayerController* PC = OwnerController.Get())
+                                            {
+                                                if (const AArkCameraPawn* Pawn = PC->GetArkPawn())
+                                                {
+                                                    const EArkSectorKind S = Pawn->GetTelemetry().Sector;
+                                                    if (S == EArkSectorKind::SolarSystem_Cruise) PC->StepSolarBody(1);
+                                                    else if (S == EArkSectorKind::Galactic_Cruise) PC->StepGalacticBody(1);
+                                                    else if (S == EArkSectorKind::Extragalactic_Cruise) PC->StepExtragalacticBody(1);
+                                                }
+                                            }
+                                            return FReply::Handled();
+                                        }),
+                                        FSlateColor(PanelBg), FSlateColor(PanelBorder), 30.0f, 32.0f, 12)
+                                ]
                             ]
                         ]
                     ]
@@ -486,21 +954,21 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                     [
                         SNew(SHorizontalBox)
 
-                        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 6, 0)
+                        + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 5, 0)
                         [
                             SNew(SBorder)
                             .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-                            .BorderBackgroundColor(PanelBg)
-                            .Padding(FMargin(8.0f, 7.0f))
+                            .BorderBackgroundColor(FLinearColor(0.03f, 0.055f, 0.10f, 0.48f))
+                            .Padding(FMargin(6.0f, 4.0f))
                             [
                                 SNew(STextBlock)
                                 .Text(this, &SArkVoyageHUDWidget::GetTelemetryText)
-                                .Font(MakeArkFont(12, false))
+                                .Font(MakeArkFont(11, false))
                                 .ColorAndOpacity(TextMuted)
                             ]
                         ]
 
-                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 6, 0)
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
                         [
                             BuildActionButton(
                                 FText::FromString(TEXT("设置")),
@@ -510,10 +978,10 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                                 }),
                                 TAttribute<FSlateColor>::CreateLambda([this]() { return FSlateColor(bOpticsDrawerOpen ? AccentAmber : PanelBg); }),
                                 TAttribute<FSlateColor>::CreateLambda([this]() { return FSlateColor(bOpticsDrawerOpen ? AccentAmberBorder : PanelBorder); }),
-                                66.0f, 44.0f, 15)
+                                50.0f, 32.0f, 12)
                         ]
 
-                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 6, 0)
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
                         [
                             BuildActionButton(
                                 TAttribute<FText>::CreateSP(this, &SArkVoyageHUDWidget::GetArchiveButtonLabel),
@@ -523,10 +991,10 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                                 }),
                                 TAttribute<FSlateColor>::CreateLambda([this]() { return FSlateColor(bArchiveDrawerOpen ? AccentAmber : PanelBg); }),
                                 TAttribute<FSlateColor>::CreateLambda([this]() { return FSlateColor(bArchiveDrawerOpen ? AccentAmberBorder : PanelBorder); }),
-                                84.0f, 44.0f, 15)
+                                66.0f, 32.0f, 12)
                         ]
 
-                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 6, 0)
+                        + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
                         [
                             BuildActionButton(
                                 TAttribute<FText>::CreateSP(this, &SArkVoyageHUDWidget::GetControlsToggleLabel),
@@ -535,7 +1003,7 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                                     return FReply::Handled();
                                 }),
                                 TAttribute<FSlateColor>::CreateLambda([this]() { return FSlateColor(bControlsExpanded ? PanelBg : AccentCyan); }),
-                                FSlateColor(AccentCyanBorder), 78.0f, 44.0f, 15)
+                                FSlateColor(AccentCyanBorder), 62.0f, 32.0f, 12)
                         ]
 
                         + SHorizontalBox::Slot().AutoWidth()
@@ -546,7 +1014,7 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                                     SetFullscreenMode(true);
                                     return FReply::Handled();
                                 }),
-                                FSlateColor(PanelBg), FSlateColor(AccentAmberBorder), 66.0f, 44.0f, 15)
+                                FSlateColor(PanelBg), FSlateColor(AccentAmberBorder), 50.0f, 32.0f, 12)
                         ]
                     ]
                 ]
@@ -557,36 +1025,50 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                     SNew(SBox)
                     .Visibility_Lambda([this]() {
                         const auto* PC = OwnerController.Get();
-                        return PC && !HasOpenPanel() && !PC->GetVoyageActionLabel().IsEmpty()
+                        const auto* View = GetView();
+                        return PC && !HasOpenPanel() && (!PC->GetVoyageActionLabel().IsEmpty() || (View && View->CanBoard()))
                             ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
                     })
-                    .Padding(FMargin(0, 6, 0, 0))
+                    .Padding(FMargin(0, 5, 0, 0))
                     [
                         SNew(SHorizontalBox)
                         + SHorizontalBox::Slot().AutoWidth()
                         [
-                            SNew(SBox).MinDesiredWidth(170.0f).HeightOverride(44.0f)
+                            SNew(SBox)
+                            .Visibility_Lambda([this]() {
+                                const auto* PC = OwnerController.Get();
+                                return PC && !PC->GetVoyageActionLabel().IsEmpty() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+                            })
                             [
-                                SNew(SButton)
-                                .IsFocusable(false)
-                                .ButtonColorAndOpacity(AccentAmber)
-                                .HAlign(HAlign_Center).VAlign(VAlign_Center)
-                                .OnClicked_Lambda([this]() {
-                                    if (auto* PC = OwnerController.Get()) PC->ActivateVoyageAction();
-                                    return FReply::Handled();
-                                })
-                                [
-                                    SNew(STextBlock).Font(MakeArkFont(17)).ColorAndOpacity(TextPrimary)
-                                    .Text_Lambda([this]() {
+                                BuildActionButton(
+                                    TAttribute<FText>::CreateLambda([this]() {
                                         const auto* PC = OwnerController.Get();
                                         return PC ? FText::FromString(PC->GetVoyageActionLabel()) : FText::GetEmpty();
-                                    })
-                                ]
+                                    }),
+                                    FOnClicked::CreateLambda([this]() {
+                                        if (auto* PC = OwnerController.Get()) PC->ActivateVoyageAction();
+                                        return FReply::Handled();
+                                    }),
+                                    FSlateColor(FLinearColor(0.24f, 0.16f, 0.06f, 0.78f)), FSlateColor(AccentAmberBorder), 124.0f, 32.0f, 13)
                             ]
                         ]
-                        + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0)
+                        + SHorizontalBox::Slot().AutoWidth().Padding(5, 0, 0, 0)
                         [
-                            SNew(SBox).HeightOverride(44.0f)
+                            SNew(SBox)
+                            .Visibility_Lambda([this]() {
+                                const auto* View = GetView();
+                                return View && View->CanBoard() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+                            })
+                            [
+                                BuildActionButton(FText::FromString(TEXT("进舰")), FOnClicked::CreateLambda([this]() {
+                                    if (auto* PC = OwnerController.Get()) PC->ToggleBoarding();
+                                    return FReply::Handled();
+                                }), FSlateColor(AccentCyan), FSlateColor(AccentCyanBorder), 68.0f, 32.0f, 13)
+                            ]
+                        ]
+                        + SHorizontalBox::Slot().AutoWidth().Padding(5, 0, 0, 0)
+                        [
+                            SNew(SBox)
                             .Visibility_Lambda([this]() {
                                 const auto* PC = OwnerController.Get();
                                 const auto* Pawn = PC ? PC->GetArkPawn() : nullptr;
@@ -607,144 +1089,98 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                                         }
                                         return FReply::Handled();
                                     }),
-                                    FSlateColor(PanelBg), FSlateColor(AccentCyanBorder), 156.0f, 44.0f, 17)
+                                    FSlateColor(PanelBg), FSlateColor(AccentCyanBorder), 116.0f, 32.0f, 13)
                             ]
                         ]
                     ]
                 ]
 
-                // 太阳系常驻「八大行星」快捷直达条（仅在太阳系巡航关卡显示，纯净模式自动隐藏）
-                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 8, 0, 0)
+                // 太阳系「八大行星」快捷直达条（默认收起，点顶栏「天体栏」按需展开）
+                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 5, 0, 0)
                 [
                     SNew(SHorizontalBox)
                     .Visibility(this, &SArkVoyageHUDWidget::GetSolarRibbonVisibility)
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildSolarRibbonPill(EArkSolarBody::S00_Overview, TEXT("全景"), 62.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildSolarRibbonPill(EArkSolarBody::S01_Sun, TEXT("太阳"), 62.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildSolarRibbonPill(EArkSolarBody::S02_Mercury, TEXT("水星"), 62.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildSolarRibbonPill(EArkSolarBody::S03_Venus, TEXT("金星"), 62.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildSolarRibbonPill(EArkSolarBody::S04_Earth, TEXT("地球"), 62.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildSolarRibbonPill(EArkSolarBody::S06_Mars, TEXT("火星"), 62.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildSolarRibbonPill(EArkSolarBody::S07_Jupiter, TEXT("木星"), 62.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildSolarRibbonPill(EArkSolarBody::S10_Saturn, TEXT("土星"), 62.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildSolarRibbonPill(EArkSolarBody::S11_Uranus, TEXT("天王星"), 74.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildSolarRibbonPill(EArkSolarBody::S12_Neptune, TEXT("海王星"), 74.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [
-                        BuildActionButton(FText::FromString(TEXT("◀")),
-                            FOnClicked::CreateLambda([this]() {
-                                if (AArkVoyagePlayerController* PC = OwnerController.Get()) PC->StepSolarBody(-1);
-                                return FReply::Handled();
-                            }), FSlateColor(PanelBg), FSlateColor(AccentCyanBorder), 44.0f, 38.0f, 15)
-                    ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildSolarRibbonPill(EArkSolarBody::S00_Overview, TEXT("全景"), 48.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildSolarRibbonPill(EArkSolarBody::S01_Sun, TEXT("太阳"), 48.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildSolarRibbonPill(EArkSolarBody::S02_Mercury, TEXT("水星"), 48.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildSolarRibbonPill(EArkSolarBody::S03_Venus, TEXT("金星"), 48.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildSolarRibbonPill(EArkSolarBody::S04_Earth, TEXT("地球"), 48.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildSolarRibbonPill(EArkSolarBody::S06_Mars, TEXT("火星"), 48.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildSolarRibbonPill(EArkSolarBody::S07_Jupiter, TEXT("木星"), 48.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildSolarRibbonPill(EArkSolarBody::S10_Saturn, TEXT("土星"), 48.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildSolarRibbonPill(EArkSolarBody::S11_Uranus, TEXT("天王星"), 58.0f) ]
                     + SHorizontalBox::Slot().AutoWidth()
-                    [
-                        BuildActionButton(FText::FromString(TEXT("▶")),
-                            FOnClicked::CreateLambda([this]() {
-                                if (AArkVoyagePlayerController* PC = OwnerController.Get()) PC->StepSolarBody(1);
-                                return FReply::Handled();
-                            }), FSlateColor(PanelBg), FSlateColor(AccentCyanBorder), 44.0f, 38.0f, 15)
-                    ]
+                    [ BuildSolarRibbonPill(EArkSolarBody::S12_Neptune, TEXT("海王星"), 58.0f) ]
                 ]
 
-                // 银河系常驻「12 奇观」快捷直达条（仅在银河系巡航关卡显示，纯净模式自动隐藏）
-                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 8, 0, 0)
+                // 银河系「12 奇观」快捷直达条（默认收起，点顶栏「天体栏」按需展开）
+                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 5, 0, 0)
                 [
                     SNew(SHorizontalBox)
                     .Visibility(this, &SArkVoyageHUDWidget::GetGalacticRibbonVisibility)
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [ BuildGalacticRibbonPill(EArkGalacticBody::G01_Proxima, TEXT("比邻星"), 58.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [ BuildGalacticRibbonPill(EArkGalacticBody::G02_Sirius, TEXT("天狼双星"), 68.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [ BuildGalacticRibbonPill(EArkGalacticBody::G03_Pleiades, TEXT("昴星团"), 58.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [ BuildGalacticRibbonPill(EArkGalacticBody::G04_OrionM42, TEXT("猎户"), 48.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [ BuildGalacticRibbonPill(EArkGalacticBody::G05_CrabM1, TEXT("蟹状"), 48.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [ BuildGalacticRibbonPill(EArkGalacticBody::G06_RingM57, TEXT("环状"), 48.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [ BuildGalacticRibbonPill(EArkGalacticBody::G07_M13, TEXT("M13"), 46.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [ BuildGalacticRibbonPill(EArkGalacticBody::G08_Pillars, TEXT("创生柱"), 58.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [ BuildGalacticRibbonPill(EArkGalacticBody::G09_Horsehead, TEXT("马头"), 48.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [ BuildGalacticRibbonPill(EArkGalacticBody::G10_Homunculus, TEXT("人像"), 48.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [ BuildGalacticRibbonPill(EArkGalacticBody::G11_HLTau, TEXT("金牛HL"), 62.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [ BuildGalacticRibbonPill(EArkGalacticBody::G12_SgrA, TEXT("人马A*"), 62.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
-                    [
-                        BuildActionButton(FText::FromString(TEXT("◀")),
-                            FOnClicked::CreateLambda([this]() {
-                                if (AArkVoyagePlayerController* PC = OwnerController.Get()) PC->StepGalacticBody(-1);
-                                return FReply::Handled();
-                            }), FSlateColor(PanelBg), FSlateColor(AccentCyanBorder), 40.0f, 38.0f, 15)
-                    ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                    [ BuildGalacticRibbonPill(EArkGalacticBody::G01_Proxima, TEXT("比邻星"), 50.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                    [ BuildGalacticRibbonPill(EArkGalacticBody::G02_Sirius, TEXT("天狼双星"), 60.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                    [ BuildGalacticRibbonPill(EArkGalacticBody::G03_Pleiades, TEXT("昴星团"), 50.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                    [ BuildGalacticRibbonPill(EArkGalacticBody::G04_OrionM42, TEXT("猎户"), 42.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                    [ BuildGalacticRibbonPill(EArkGalacticBody::G05_CrabM1, TEXT("蟹状"), 42.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                    [ BuildGalacticRibbonPill(EArkGalacticBody::G06_RingM57, TEXT("环状"), 42.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                    [ BuildGalacticRibbonPill(EArkGalacticBody::G07_M13, TEXT("M13"), 40.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                    [ BuildGalacticRibbonPill(EArkGalacticBody::G08_Pillars, TEXT("创生柱"), 50.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                    [ BuildGalacticRibbonPill(EArkGalacticBody::G09_Horsehead, TEXT("马头"), 42.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                    [ BuildGalacticRibbonPill(EArkGalacticBody::G10_Homunculus, TEXT("人像"), 42.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 3, 0)
+                    [ BuildGalacticRibbonPill(EArkGalacticBody::G11_HLTau, TEXT("金牛HL"), 54.0f) ]
                     + SHorizontalBox::Slot().AutoWidth()
-                    [
-                        BuildActionButton(FText::FromString(TEXT("▶")),
-                            FOnClicked::CreateLambda([this]() {
-                                if (AArkVoyagePlayerController* PC = OwnerController.Get()) PC->StepGalacticBody(1);
-                                return FReply::Handled();
-                            }), FSlateColor(PanelBg), FSlateColor(AccentCyanBorder), 40.0f, 38.0f, 15)
-                    ]
+                    [ BuildGalacticRibbonPill(EArkGalacticBody::G12_SgrA, TEXT("人马A*"), 54.0f) ]
                 ]
 
-                // 河外星系常驻「8 大星系」快捷直达条（可通过顶部「天体栏」一键收放）
-                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 8, 0, 0)
+                // 河外星系「8 大星系」快捷直达条（默认收起，点顶栏「天体栏」按需展开）
+                + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 5, 0, 0)
                 [
                     SNew(SHorizontalBox)
                     .Visibility(this, &SArkVoyageHUDWidget::GetExtragalacticRibbonVisibility)
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X01_Andromeda, TEXT("仙女座"), 68.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X02_Whirlpool, TEXT("涡状M51"), 72.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X03_Needle, TEXT("针状"), 56.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X04_CigarM82, TEXT("雪茄M82"), 72.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X05_LMC, TEXT("大麦云"), 68.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X06_Antennae, TEXT("触须"), 56.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X07_CentaurusA, TEXT("半人马A"), 74.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X09_SMACS0723, TEXT("SMACS"), 70.0f) ]
-                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
-                    [
-                        BuildActionButton(FText::FromString(TEXT("◀")),
-                            FOnClicked::CreateLambda([this]() {
-                                if (AArkVoyagePlayerController* PC = OwnerController.Get()) PC->StepExtragalacticBody(-1);
-                                return FReply::Handled();
-                            }), FSlateColor(PanelBg), FSlateColor(AccentCyanBorder), 42.0f, 38.0f, 15)
-                    ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X01_Andromeda, TEXT("仙女座"), 56.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X02_Whirlpool, TEXT("涡状M51"), 62.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X03_Needle, TEXT("针状"), 46.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X04_CigarM82, TEXT("雪茄M82"), 62.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X05_LMC, TEXT("大麦云"), 56.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X06_Antennae, TEXT("触须"), 46.0f) ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
+                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X07_CentaurusA, TEXT("半人马A"), 64.0f) ]
                     + SHorizontalBox::Slot().AutoWidth()
-                    [
-                        BuildActionButton(FText::FromString(TEXT("▶")),
-                            FOnClicked::CreateLambda([this]() {
-                                if (AArkVoyagePlayerController* PC = OwnerController.Get()) PC->StepExtragalacticBody(1);
-                                return FReply::Handled();
-                            }), FSlateColor(PanelBg), FSlateColor(AccentCyanBorder), 42.0f, 38.0f, 15)
-                    ]
+                    [ BuildExtragalacticRibbonPill(EArkExtragalacticBody::X09_SMACS0723, TEXT("SMACS"), 58.0f) ]
                 ]
 
                 // 中部透传区 + 展开抽屉（星图导航 / 设置 / 星碑）
                 + SVerticalBox::Slot().FillHeight(1.0f)
                 [
+                    SNew(SDPIScaler).DPIScale(this, &SArkVoyageHUDWidget::GetPanelScale)
+                    [
                     SNew(SHorizontalBox)
                     .Visibility(EVisibility::SelfHitTestInvisible)
 
@@ -900,6 +1336,8 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                             .Padding(FMargin(12.0f))
                             [
                                 SNew(SVerticalBox)
+                                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
+                                [ BuildSizePicker() ]
 
                                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                                 [
@@ -1067,6 +1505,7 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                             ]
                         ]
                     ]
+                    ]
                 ]
 
                 // 底部主控区（正常模式下可通过顶部「收起 ▾ / 操控 ▴」自由折叠展开）
@@ -1078,22 +1517,28 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Bottom)
                     [
                         SNew(SBox).Visibility(this, &SArkVoyageHUDWidget::GetMoveStickVisibility)
-                        [ SNew(SArkVirtualStick).Controller(OwnerController) ]
+                        [
+                            SNew(SDPIScaler).DPIScale(this, &SArkVoyageHUDWidget::GetFixedScale)
+                            [ SNew(SArkVirtualStick).Controller(OwnerController) ]
+                        ]
                     ]
 
-                    + SHorizontalBox::Slot().FillWidth(1.0f).HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(12.0f, 0.0f, 12.0f, 4.0f)
+                    + SHorizontalBox::Slot().FillWidth(1.0f).HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(10.0f, 0.0f, 10.0f, 4.0f)
                     [
-                        SNew(SBorder)
-                        .Visibility(EVisibility::SelfHitTestInvisible)
-                        .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-                        .BorderBackgroundColor(FLinearColor(0.035f, 0.058f, 0.105f, 0.80f))
-                        .Padding(FMargin(14.0f, 9.0f))
+                        SNew(SDPIScaler).DPIScale(this, &SArkVoyageHUDWidget::GetFixedScale)
                         [
-                            SNew(STextBlock)
-                            .Text(this, &SArkVoyageHUDWidget::GetObjectiveText)
-                            .Font(MakeArkFont(15, true))
-                            .WrapTextAt(390.0f)
-                            .ColorAndOpacity(TextPrimary)
+                            SNew(SBorder)
+                            .Visibility(EVisibility::SelfHitTestInvisible)
+                            .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+                            .BorderBackgroundColor(FLinearColor(0.03f, 0.052f, 0.098f, 0.66f))
+                            .Padding(FMargin(11.0f, 6.0f))
+                            [
+                                SNew(STextBlock)
+                                .Text(this, &SArkVoyageHUDWidget::GetObjectiveText)
+                                .Font(MakeArkFont(13, true))
+                                .WrapTextAt(440.0f)
+                                .ColorAndOpacity(TextPrimary)
+                            ]
                         ]
                     ]
 
@@ -1264,63 +1709,49 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                         ]
 
                         // 无限缩放控制栏（长按连续平滑无极拉近/拉远，点按微步缩放）+ 一键还原初始视角！
-                        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0, 0, 0, 8)
+                        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0, 0, 0, 5)
                         [
                             SNew(SHorizontalBox)
                             .Visibility(this, &SArkVoyageHUDWidget::GetZoomQuickBarVisibility)
-                            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 6, 0)
+                            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
                             [
-                                SNew(SBox).MinDesiredWidth(84.0f).MinDesiredHeight(46.0f)
-                                [
-                                    SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(PanelBorder).Padding(FMargin(1.5f))
-                                    [
-                                        SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(PanelBg).HAlign(HAlign_Center).VAlign(VAlign_Center)
-                                        [
-                                            SNew(SButton).ButtonStyle(FCoreStyle::Get(), "NoBorder").ContentPadding(FMargin(10, 8))
-                                            .OnPressed_Lambda([this]() {
-                                                if (auto* PC = OwnerController.Get()) if (auto* Pawn = PC->GetArkPawn())
-                                                {
-                                                    Pawn->AdjustZoomStep(-0.42f);
-                                                    Pawn->SetContinuousZoomInput(-1.0f);
-                                                }
-                                            })
-                                            .OnReleased_Lambda([this]() {
-                                                if (auto* PC = OwnerController.Get()) if (auto* Pawn = PC->GetArkPawn()) Pawn->SetContinuousZoomInput(0.0f);
-                                            })
-                                            [ SNew(STextBlock).Text(FText::FromString(TEXT("缩小 −"))).Font(MakeArkFont(16)).ColorAndOpacity(TextPrimary) ]
-                                        ]
-                                    ]
-                                ]
+                                BuildActionButton(FText::FromString(TEXT("缩小 −")), FOnClicked(),
+                                    FSlateColor(PanelBg), FSlateColor(PanelBorder), 68.f, 36.f, 13,
+                                    FSimpleDelegate::CreateLambda([this]()
+                                    {
+                                        if (auto* Pawn = GetView())
+                                        {
+                                            Pawn->AdjustZoomStep(-0.42f);
+                                            Pawn->SetContinuousZoomInput(-1.f);
+                                        }
+                                    }),
+                                    FSimpleDelegate::CreateLambda([this]()
+                                    {
+                                        if (auto* Pawn = GetView()) Pawn->SetContinuousZoomInput(0.f);
+                                    }))
                             ]
-                            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(2, 0, 6, 0)
+                            + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(2, 0, 4, 0)
                             [
                                 SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-                                .BorderBackgroundColor(FLinearColor(0.04f, 0.07f, 0.13f, 0.86f)).Padding(FMargin(9.0f, 8.0f))
-                                [ SNew(STextBlock).Text(this, &SArkVoyageHUDWidget::GetZoomLabel).Font(MakeArkFont(14, true)).ColorAndOpacity(TextPrimary) ]
+                                .BorderBackgroundColor(FLinearColor(0.03f, 0.06f, 0.11f, 0.72f)).Padding(FMargin(7.0f, 6.0f))
+                                [ SNew(STextBlock).Text(this, &SArkVoyageHUDWidget::GetZoomLabel).Font(MakeArkFont(12, true)).ColorAndOpacity(TextPrimary) ]
                             ]
-                            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 6, 0)
+                            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)
                             [
-                                SNew(SBox).MinDesiredWidth(84.0f).MinDesiredHeight(46.0f)
-                                [
-                                    SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(AccentCyanBorder).Padding(FMargin(1.5f))
-                                    [
-                                        SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(PanelBg).HAlign(HAlign_Center).VAlign(VAlign_Center)
-                                        [
-                                            SNew(SButton).ButtonStyle(FCoreStyle::Get(), "NoBorder").ContentPadding(FMargin(10, 8))
-                                            .OnPressed_Lambda([this]() {
-                                                if (auto* PC = OwnerController.Get()) if (auto* Pawn = PC->GetArkPawn())
-                                                {
-                                                    Pawn->AdjustZoomStep(0.42f);
-                                                    Pawn->SetContinuousZoomInput(1.0f);
-                                                }
-                                            })
-                                            .OnReleased_Lambda([this]() {
-                                                if (auto* PC = OwnerController.Get()) if (auto* Pawn = PC->GetArkPawn()) Pawn->SetContinuousZoomInput(0.0f);
-                                            })
-                                            [ SNew(STextBlock).Text(FText::FromString(TEXT("放大 ＋"))).Font(MakeArkFont(16)).ColorAndOpacity(TextPrimary) ]
-                                        ]
-                                    ]
-                                ]
+                                BuildActionButton(FText::FromString(TEXT("放大 ＋")), FOnClicked(),
+                                    FSlateColor(PanelBg), FSlateColor(AccentCyanBorder), 68.f, 36.f, 13,
+                                    FSimpleDelegate::CreateLambda([this]()
+                                    {
+                                        if (auto* Pawn = GetView())
+                                        {
+                                            Pawn->AdjustZoomStep(0.42f);
+                                            Pawn->SetContinuousZoomInput(1.f);
+                                        }
+                                    }),
+                                    FSimpleDelegate::CreateLambda([this]()
+                                    {
+                                        if (auto* Pawn = GetView()) Pawn->SetContinuousZoomInput(0.f);
+                                    }))
                             ]
                             + SHorizontalBox::Slot().AutoWidth()
                             [
@@ -1328,48 +1759,48 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                                     FOnClicked::CreateLambda([this]() {
                                         if (auto* PC = OwnerController.Get()) if (auto* Pawn = PC->GetArkPawn()) Pawn->ResetActiveViewToInitial();
                                         return FReply::Handled();
-                                    }), FSlateColor(FLinearColor(0.14f, 0.28f, 0.44f, 0.92f)), FSlateColor(AccentAmberBorder), 96.0f, 46.0f, 15)
+                                    }), FSlateColor(FLinearColor(0.12f, 0.24f, 0.38f, 0.78f)), FSlateColor(AccentAmberBorder), 78.0f, 36.0f, 12)
                             ]
                         ]
 
                         // 常规飞行高度微调 + 急刹
-                        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0, 0, 0, 8)
+                        + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0, 0, 0, 5)
                         [
                             SNew(SHorizontalBox)
                             .Visibility(this, &SArkVoyageHUDWidget::GetAltitudeVisibility)
 
-                            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)
+                            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
                             [
-                                SNew(SBox).MinDesiredWidth(84.0f).MinDesiredHeight(48.0f)
-                                [
-                                    SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(PanelBorder).Padding(FMargin(1.5f))
-                                    [
-                                        SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(PanelBg).HAlign(HAlign_Center).VAlign(VAlign_Center)
-                                        [
-                                            SNew(SButton).ButtonStyle(FCoreStyle::Get(), "NoBorder").ContentPadding(FMargin(12, 10))
-                                            .OnPressed_Lambda([this]() { if (auto* PC = OwnerController.Get()) if (auto* Pawn = PC->GetArkPawn()) Pawn->SetAltitudeInput(1.0f); })
-                                            .OnReleased_Lambda([this]() { if (auto* PC = OwnerController.Get()) if (auto* Pawn = PC->GetArkPawn()) Pawn->SetAltitudeInput(0.0f); })
-                                            [ SNew(STextBlock).Text(FText::FromString(TEXT("上升 ▲"))).Font(MakeArkFont(16)).ColorAndOpacity(TextPrimary) ]
-                                        ]
-                                    ]
-                                ]
+                                BuildActionButton(FText::FromString(TEXT("上升 ▲")), FOnClicked(),
+                                    FSlateColor(PanelBg), FSlateColor(PanelBorder), 68.f, 36.f, 13,
+                                    FSimpleDelegate::CreateLambda([this]()
+                                    {
+                                        if (auto* Pawn = GetView())
+                                        {
+                                            Pawn->SetAltitudeInput(1.f);
+                                        }
+                                    }),
+                                    FSimpleDelegate::CreateLambda([this]()
+                                    {
+                                        if (auto* Pawn = GetView()) Pawn->SetAltitudeInput(0.f);
+                                    }))
                             ]
 
-                            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0)
+                            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 5, 0)
                             [
-                                SNew(SBox).MinDesiredWidth(84.0f).MinDesiredHeight(48.0f)
-                                [
-                                    SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(PanelBorder).Padding(FMargin(1.5f))
-                                    [
-                                        SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(PanelBg).HAlign(HAlign_Center).VAlign(VAlign_Center)
-                                        [
-                                            SNew(SButton).ButtonStyle(FCoreStyle::Get(), "NoBorder").ContentPadding(FMargin(12, 10))
-                                            .OnPressed_Lambda([this]() { if (auto* PC = OwnerController.Get()) if (auto* Pawn = PC->GetArkPawn()) Pawn->SetAltitudeInput(-1.0f); })
-                                            .OnReleased_Lambda([this]() { if (auto* PC = OwnerController.Get()) if (auto* Pawn = PC->GetArkPawn()) Pawn->SetAltitudeInput(0.0f); })
-                                            [ SNew(STextBlock).Text(FText::FromString(TEXT("下降 ▼"))).Font(MakeArkFont(16)).ColorAndOpacity(TextPrimary) ]
-                                        ]
-                                    ]
-                                ]
+                                BuildActionButton(FText::FromString(TEXT("下降 ▼")), FOnClicked(),
+                                    FSlateColor(PanelBg), FSlateColor(PanelBorder), 68.f, 36.f, 13,
+                                    FSimpleDelegate::CreateLambda([this]()
+                                    {
+                                        if (auto* Pawn = GetView())
+                                        {
+                                            Pawn->SetAltitudeInput(-1.f);
+                                        }
+                                    }),
+                                    FSimpleDelegate::CreateLambda([this]()
+                                    {
+                                        if (auto* Pawn = GetView()) Pawn->SetAltitudeInput(0.f);
+                                    }))
                             ]
 
                             + SHorizontalBox::Slot().AutoWidth()
@@ -1378,7 +1809,7 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                                     FOnClicked::CreateLambda([this]() {
                                         if (auto* PC = OwnerController.Get()) if (auto* Pawn = PC->GetArkPawn()) Pawn->TriggerEmergencyBrake();
                                         return FReply::Handled();
-                                    }), FSlateColor(BrakeRed), FSlateColor(BrakeBorder), 76.0f, 48.0f, 16)
+                                    }), FSlateColor(BrakeRed), FSlateColor(BrakeBorder), 62.0f, 36.0f, 13)
                             ]
                         ]
 
@@ -1387,7 +1818,7 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                         [
                             SNew(SHorizontalBox)
 
-                            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 10, 0)
+                            + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 6, 0)
                             [
                                 SNew(SBox).Visibility(this, &SArkVoyageHUDWidget::GetLockButtonVisibility)
                                 [
@@ -1398,7 +1829,7 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                                             return FReply::Handled();
                                         }),
                                         TAttribute<FSlateColor>::CreateSP(this, &SArkVoyageHUDWidget::GetLockBgColor),
-                                        FSlateColor(AccentCyanBorder), 124.0f, 54.0f, 18)
+                                        FSlateColor(AccentCyanBorder), 100.0f, 42.0f, 14)
                                 ]
                             ]
 
@@ -1411,7 +1842,7 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
                                         return FReply::Handled();
                                     }),
                                     TAttribute<FSlateColor>::CreateSP(this, &SArkVoyageHUDWidget::GetShutterBgColor),
-                                    FSlateColor(AccentAmberBorder), 126.0f, 54.0f, 18)
+                                    FSlateColor(AccentAmberBorder), 102.0f, 42.0f, 14)
                             ]
                         ]
                     ]
@@ -1424,6 +1855,7 @@ void SArkVoyageHUDWidget::Construct(const FArguments& InArgs)
 void SArkVoyageHUDWidget::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
 {
     SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+    UpdateLayout(AllottedGeometry.GetLocalSize());
     if (bArchiveDrawerOpen)
     {
         if (AArkVoyagePlayerController* PC = OwnerController.Get())
@@ -1445,6 +1877,7 @@ bool SArkVoyageHUDWidget::HasOpenPanel() const
 
 void SArkVoyageHUDWidget::SetPanel(EPanel Panel)
 {
+    if (const auto* View = GetView(); View && View->IsAboard()) return;
     if (Panel == EPanel::None)
     {
         ClosePanel(true);
@@ -1483,12 +1916,16 @@ void SArkVoyageHUDWidget::SetFullscreenMode(bool bFullscreen)
 {
     if (bCleanPhotoMode == bFullscreen) return;
     bCleanPhotoMode = bFullscreen;
+    if (auto* PC = OwnerController.Get()) PC->ClearDrivingInput();
+    if (const auto* View = GetView(); View && View->IsAboard())
+    {
+        return;
+    }
     if (bFullscreen)
     {
         ClosePanel(true);
         if (AArkVoyagePlayerController* PC = OwnerController.Get())
         {
-            PC->ClearDrivingInput();
             if (AArkCameraPawn* Pawn = PC->GetArkPawn())
             {
                 if (!Pawn->IsLocalTourCruising()) Pawn->SuspendLocalTour();
@@ -1530,7 +1967,7 @@ TSharedRef<SWidget> SArkVoyageHUDWidget::BuildSectorPill(EArkSectorKind Sector, 
                     if (Pawn->GetTelemetry().Sector == Sector) return FSlateColor(AccentAmberBorder);
             return FSlateColor(PanelBorder);
         }),
-        Width, 44.0f, 15);
+        Width, 32.0f, 12);
 }
 
 TSharedRef<SWidget> SArkVoyageHUDWidget::BuildStarMapMissionButton(EArkSectorKind Sector, const FString& Label, float Width)
@@ -1630,7 +2067,7 @@ TSharedRef<SWidget> SArkVoyageHUDWidget::BuildSolarRibbonPill(EArkSolarBody Body
                         return FSlateColor(AccentAmberBorder);
             return FSlateColor(PanelBorder);
         }),
-        Width, 38.0f, 15);
+        Width, 30.0f, 12);
 }
 
 TSharedRef<SWidget> SArkVoyageHUDWidget::BuildGalacticBodyButton(
@@ -1693,7 +2130,7 @@ TSharedRef<SWidget> SArkVoyageHUDWidget::BuildGalacticRibbonPill(EArkGalacticBod
                         return FSlateColor(AccentAmberBorder);
             return FSlateColor(PanelBorder);
         }),
-        Width, 38.0f, 14);
+        Width, 30.0f, 12);
 }
 
 TSharedRef<SWidget> SArkVoyageHUDWidget::BuildExtragalacticBodyButton(
@@ -1756,20 +2193,27 @@ TSharedRef<SWidget> SArkVoyageHUDWidget::BuildExtragalacticRibbonPill(EArkExtrag
                         return FSlateColor(AccentAmberBorder);
             return FSlateColor(PanelBorder);
         }),
-        Width, 38.0f, 14);
+        Width, 30.0f, 12);
 }
 
 TSharedRef<SWidget> SArkVoyageHUDWidget::BuildActionButton(
     TAttribute<FText> LabelAttr, FOnClicked OnClick, TAttribute<FSlateColor> BgColor,
-    TAttribute<FSlateColor> BorderColor, float MinWidth, float MinHeight, int32 FontSize)
+    TAttribute<FSlateColor> BorderColor, float MinWidth, float MinHeight, int32 FontSize,
+    FSimpleDelegate Pressed, FSimpleDelegate Released)
 {
+    // 让按钮本身包住整个色块和收边，字宽只影响排版，不再限制可点击或可长按的面积。
+    const FMargin TextPadding = Pressed.IsBound() ? FMargin(10.f,7.f) : FMargin(7.f,5.f);
     return SNew(SBox).MinDesiredWidth(MinWidth).MinDesiredHeight(MinHeight)
     [
-        SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(BorderColor).Padding(FMargin(1.5f))
+        SNew(SButton).IsFocusable(false).ButtonStyle(FCoreStyle::Get(), "NoBorder")
+        .HAlign(HAlign_Fill).VAlign(VAlign_Fill).ContentPadding(0)
+        .OnClicked(OnClick).OnPressed(Pressed).OnReleased(Released)
         [
-            SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(BgColor).HAlign(HAlign_Center).VAlign(VAlign_Center)
+            SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+            .BorderBackgroundColor(BorderColor).Padding(FMargin(1.0f))
             [
-                SNew(SButton).IsFocusable(false).ButtonStyle(FCoreStyle::Get(), "NoBorder").ContentPadding(FMargin(6.0f, 5.0f)).OnClicked(OnClick)
+                SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+                .BorderBackgroundColor(BgColor).Padding(TextPadding).HAlign(HAlign_Center).VAlign(VAlign_Center)
                 [ SNew(STextBlock).Text(LabelAttr).Font(MakeArkFont(FontSize, true)).ColorAndOpacity(TextPrimary) ]
             ]
         ]
@@ -1837,6 +2281,11 @@ FText SArkVoyageHUDWidget::GetTelemetryText() const
 {
     const AArkVoyagePlayerController* PC = OwnerController.Get();
     const float Fps = PC ? PC->GetSmoothedFps() : 0.0f;
+    const bool bDeep = GetRibbonToggleVisibility() == EVisibility::Visible;
+    if (Available.X < (bDeep ? 985. : 840.))
+    {
+        return FText::FromString(FString::Printf(TEXT("%.0f FPS"), Fps));
+    }
     const FString RhiName = GDynamicRHI ? FString(GDynamicRHI->GetName()) : TEXT("RHI");
     if (GEngine && GEngine->GameViewport)
     {
@@ -2051,7 +2500,11 @@ FText SArkVoyageHUDWidget::GetX09LockArcLabel() const
     return FText::FromString(TEXT("锁定弧像"));
 }
 
-EVisibility SArkVoyageHUDWidget::GetMainHudVisibility() const { return bCleanPhotoMode ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible; }
+EVisibility SArkVoyageHUDWidget::GetMainHudVisibility() const
+{
+    const auto* View = GetView();
+    return bCleanPhotoMode || (View && View->IsAboard()) ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible;
+}
 EVisibility SArkVoyageHUDWidget::GetBottomControlsVisibility() const { return bControlsExpanded && !HasOpenPanel() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; }
 EVisibility SArkVoyageHUDWidget::GetRibbonToggleVisibility() const
 {
@@ -2186,6 +2639,7 @@ EVisibility SArkVoyageHUDWidget::GetX09QuickControlsVisibility() const
 
 EVisibility SArkVoyageHUDWidget::GetCrosshairVisibility() const
 {
+    if (const auto* View = GetView(); View && View->IsAboard()) return EVisibility::Collapsed;
     if (bCleanPhotoMode) return EVisibility::Collapsed;
     if (const AArkVoyagePlayerController* PC = OwnerController.Get())
         if (const AArkCameraPawn* Pawn = PC->GetArkPawn())
@@ -2199,6 +2653,7 @@ EVisibility SArkVoyageHUDWidget::GetCrosshairVisibility() const
 
 EVisibility SArkVoyageHUDWidget::GetToastVisibility() const
 {
+    if (const auto* View = GetView(); View && View->IsAboard()) return EVisibility::Collapsed;
     if (const AArkVoyagePlayerController* PC = OwnerController.Get())
         if (const AArkCameraPawn* Pawn = PC->GetArkPawn())
             return Pawn->GetTelemetry().ToastRemainingSec > 0.0f ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
@@ -2255,6 +2710,7 @@ FSlateColor SArkVoyageHUDWidget::GetShutterFlashColor() const
 
 EVisibility SArkVoyageHUDWidget::GetShutterFlashVisibility() const
 {
+    if (const auto* View = GetView(); View && View->IsAboard()) return EVisibility::Collapsed;
     if (const AArkVoyagePlayerController* PC = OwnerController.Get())
         if (const AArkCameraPawn* Pawn = PC->GetArkPawn())
             return Pawn->GetShutterFlashAlpha() > 0.01f ? EVisibility::HitTestInvisible : EVisibility::Collapsed;

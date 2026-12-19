@@ -1,19 +1,62 @@
 #include "ArkSurveySubsystem.h"
 
+#include "ArkCameraPawn.h"
+#include "ArkSavePaths.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Serialization/Archive.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
+#include "UnrealClient.h"
 
 namespace
 {
+    constexpr int32 ReplayLimit = 64;
+
+    FString PhotoName(const FArkPhotoReplayRecord& Record)
+    {
+        // 名称倒序即拍摄倒序，与系统时钟、同秒连拍及随机编号无关。
+        return FString::Printf(TEXT("ArkPhoto_v2_%010d_%s.png"), Record.Sequence, *Record.PhotoId);
+    }
+
+    FString PhotoPath(const FArkPhotoReplayRecord& Record, bool bStaged)
+    {
+        return FPaths::ProjectSavedDir() / TEXT("Screenshots")
+            / (bStaged ? TEXT("Pending_") + Record.ImageName : Record.ImageName);
+    }
+
+    bool HasCompletePng(const FString& Path)
+    {
+        // UE 截图处理回调没有成功标志。检查签名及末尾的完整结束块，不在游戏线程再次解码原图。
+        static constexpr uint8 Header[] = {137, 80, 78, 71, 13, 10, 26, 10};
+        static constexpr uint8 Trailer[] = {0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130};
+        TUniquePtr<FArchive> File(IFileManager::Get().CreateFileReader(*Path));
+        if (!File || File->TotalSize() < 57)
+        {
+            return false;
+        }
+        uint8 Start[sizeof(Header)];
+        uint8 End[sizeof(Trailer)];
+        File->Serialize(Start, sizeof(Start));
+        File->Seek(File->TotalSize() - sizeof(End));
+        File->Serialize(End, sizeof(End));
+        return !File->IsError() && FMemory::Memcmp(Start, Header, sizeof(Start)) == 0
+            && FMemory::Memcmp(End, Trailer, sizeof(End)) == 0;
+    }
+
+    bool RenamePhoto(const FArkPhotoReplayRecord& Record)
+    {
+        return IFileManager::Get().Move(*PhotoPath(Record, false), *PhotoPath(Record, true), false, false, false, true);
+    }
+
     int32 ResolutionPercentForPreset(EArkResolutionPreset Preset)
     {
         switch (Preset)
@@ -44,6 +87,14 @@ void UArkSurveySubsystem::Initialize(FSubsystemCollectionBase& Collection)
     Super::Initialize(Collection);
     LoadArchiveFromDisk();
     ApplyMaxQualityAndResolution();
+    FCoreDelegates::ApplicationWillEnterBackgroundDelegate.AddUObject(this, &UArkSurveySubsystem::InterruptPhoto);
+}
+
+void UArkSurveySubsystem::Deinitialize()
+{
+    FCoreDelegates::ApplicationWillEnterBackgroundDelegate.RemoveAll(this);
+    InterruptPhoto();
+    Super::Deinitialize();
 }
 
 void UArkSurveySubsystem::ApplyMaxQualityAndResolution()
@@ -122,19 +173,103 @@ void UArkSurveySubsystem::SetResolutionPreset(EArkResolutionPreset NewPreset)
     SaveArchiveToDisk();
 }
 
-void UArkSurveySubsystem::RecordPhoto(const FArkPhotoReplayRecord& Record)
+bool UArkSurveySubsystem::CanTakePhoto() const
 {
+    return !PendingPhoto.IsSet() && !FScreenshotRequest::IsScreenshotRequested();
+}
+
+void UArkSurveySubsystem::RequestPhoto(FArkPhotoCapture&& Capture)
+{
+    FArkPhotoReplayRecord& Record = Capture.Record;
     if (Record.bSaturnRingDiscovery)
     {
         bSaturnRingDiscovered = true;
         PhotographedSolarBodies.Add(EArkSolarBody::S10_Saturn);
     }
-    PhotoArchive.Insert(Record, 0);
-    if (PhotoArchive.Num() > 64)
+
+    Record.PhotoId = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    Record.Sequence = ++LastSequence;
+    Record.ImageName = PhotoName(Record);
+    const FString Staged = PhotoPath(Record, true);
+    Capture.RequestedAt = FPlatformTime::Seconds();
+    PendingPhoto.Emplace(MoveTemp(Capture));
+    if (!IFileManager::Get().MakeDirectory(*FPaths::GetPath(Staged), true))
     {
-        PhotoArchive.SetNum(64);
+        FinishPhoto(false);
+        return;
     }
-    SaveArchiveToDisk();
+    FScreenshotRequest::OnScreenshotRequestProcessed().AddUObject(this, &UArkSurveySubsystem::OnScreenshotProcessed);
+    FScreenshotRequest::RequestScreenshot(Staged, false, false);
+}
+
+void UArkSurveySubsystem::InterruptPhoto()
+{
+    if (!PendingPhoto.IsSet())
+    {
+        return;
+    }
+    // 只取消本次快门，不能清掉玩家或验收工具另行请求的截屏。
+    if (FScreenshotRequest::GetFilename() == PhotoPath(PendingPhoto->Record, true))
+    {
+        FScreenshotRequest::Reset();
+        GAreScreenMessagesEnabled = GScreenMessagesRestoreState;
+    }
+    FinishPhoto(true);
+}
+
+void UArkSurveySubsystem::OnScreenshotProcessed()
+{
+    FinishPhoto(false);
+}
+
+void UArkSurveySubsystem::FinishPhoto(bool bInterrupted)
+{
+    const double ProcessedAt = FPlatformTime::Seconds();
+    FScreenshotRequest::OnScreenshotRequestProcessed().RemoveAll(this);
+    FArkPhotoCapture Capture = MoveTemp(PendingPhoto.GetValue());
+    PendingPhoto.Reset();
+    const FArkPhotoReplayRecord& Record = Capture.Record;
+    const FString Staged = PhotoPath(Record, true);
+    const bool bImageReady = !bInterrupted && HasCompletePng(Staged);
+
+    // 课题和发现按取景时的判定保存。只有已写完的图片才允许占用星碑的机位名额。
+    TOptional<FArkPhotoReplayRecord> Evicted;
+    if (bImageReady)
+    {
+        if (PhotoArchive.Num() == ReplayLimit)
+        {
+            Evicted.Emplace(PhotoArchive.Pop(EAllowShrinking::No));
+        }
+        PhotoArchive.Insert(Record, 0);
+    }
+    bool bSaved = SaveArchiveToDisk();
+    const bool bPublished = bImageReady && bSaved && RenamePhoto(Record);
+    if (!bPublished)
+    {
+        if (bImageReady)
+        {
+            PhotoArchive.RemoveAt(0, 1, EAllowShrinking::No);
+            if (Evicted.IsSet())
+            {
+                PhotoArchive.Add(MoveTemp(Evicted.GetValue()));
+            }
+            if (bSaved)
+            {
+                bSaved = SaveArchiveToDisk();
+            }
+        }
+        IFileManager::Get().Delete(*Staged);
+        Capture.SetMessage(!bSaved ? TEXT("星碑存档失败，照片未收录。请检查可用空间后重试")
+            : bInterrupted ? TEXT("拍摄中断，勘察进度已保存，请重新拍照")
+            : TEXT("照片写入失败，勘察进度已保存，请检查可用空间"), false, 4.0f);
+    }
+    UE_LOG(LogTemp, Display, TEXT("航行拍摄 序号=%d 编号=%s 图片=%d 存档=%d 中断=%d 截图等待=%.2f毫秒 核验与存档=%.2f毫秒"),
+        Record.Sequence, *Record.PhotoId, bPublished, bSaved, bInterrupted,
+        (ProcessedAt - Capture.RequestedAt) * 1000.0, (FPlatformTime::Seconds() - ProcessedAt) * 1000.0);
+    if (AArkCameraPawn* Camera = Capture.Camera.Get())
+    {
+        Camera->ShowHudToast(Capture.Message, Capture.bSuccess, Capture.Duration);
+    }
 }
 
 void UArkSurveySubsystem::MarkSectorCompleted(EArkSectorKind Sector)
@@ -150,7 +285,6 @@ void UArkSurveySubsystem::MarkSectorCompleted(EArkSectorKind Sector)
         {
             PhotographedSolarBodies.Add(EArkSolarBody::S10_Saturn);
         }
-        SaveArchiveToDisk();
     }
 }
 
@@ -164,7 +298,6 @@ void UArkSurveySubsystem::MarkSolarBodyPhotographed(EArkSolarBody Body)
     if (Body != EArkSolarBody::S00_Overview)
     {
         PhotographedSolarBodies.Add(Body);
-        SaveArchiveToDisk();
     }
 }
 
@@ -176,7 +309,6 @@ bool UArkSurveySubsystem::IsSolarBodyPhotographed(EArkSolarBody Body) const
 void UArkSurveySubsystem::MarkGalacticBodyPhotographed(EArkGalacticBody Body)
 {
     PhotographedGalacticBodies.Add(Body);
-    SaveArchiveToDisk();
 }
 
 bool UArkSurveySubsystem::IsGalacticBodyPhotographed(EArkGalacticBody Body) const
@@ -188,13 +320,11 @@ void UArkSurveySubsystem::MarkG02BaselineCompleted()
 {
     bG02BaselineCompleted = true;
     PhotographedGalacticBodies.Add(EArkGalacticBody::G02_Sirius);
-    SaveArchiveToDisk();
 }
 
 void UArkSurveySubsystem::MarkExtragalacticBodyPhotographed(EArkExtragalacticBody Body)
 {
     PhotographedExtragalacticBodies.Add(Body);
-    SaveArchiveToDisk();
 }
 
 bool UArkSurveySubsystem::IsExtragalacticBodyPhotographed(EArkExtragalacticBody Body) const
@@ -433,9 +563,10 @@ FString UArkSurveySubsystem::GetArchiveFilePath() const
     return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("StarStele"), TEXT("Archive.json"));
 }
 
-void UArkSurveySubsystem::SaveArchiveToDisk() const
+bool UArkSurveySubsystem::SaveArchiveToDisk() const
 {
     TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+    Root->SetNumberField(TEXT("last_sequence"), LastSequence);
     Root->SetNumberField(TEXT("resolution_preset"), static_cast<int32>(ResolutionPreset));
     Root->SetBoolField(TEXT("saturn_ring_discovered"), bSaturnRingDiscovered);
 
@@ -472,6 +603,12 @@ void UArkSurveySubsystem::SaveArchiveToDisk() const
     for (const FArkPhotoReplayRecord& R : PhotoArchive)
     {
         TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+        if (!R.PhotoId.IsEmpty())
+        {
+            Obj->SetStringField(TEXT("photo_id"), R.PhotoId);
+            Obj->SetNumberField(TEXT("sequence"), R.Sequence);
+            Obj->SetStringField(TEXT("image"), R.ImageName);
+        }
         Obj->SetStringField(TEXT("map"), R.SectorMapPath);
         Obj->SetStringField(TEXT("label"), R.SectorLabel);
         Obj->SetStringField(TEXT("time"), R.TimestampText);
@@ -514,28 +651,59 @@ void UArkSurveySubsystem::SaveArchiveToDisk() const
 
     FString Output;
     TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Output);
-    if (FJsonSerializer::Serialize(Root, Writer))
+    IFileManager& Files = IFileManager::Get();
+    const FString Path = GetArchiveFilePath();
+    const FString Staged = Path + TEXT(".tmp");
+    const FString Backup = Path + TEXT(".bak");
+    // 写满或关文件失败时保留上一版星碑。换名期间进程中断可从备份恢复。
+    if (!FJsonSerializer::Serialize(Root, Writer) || !Files.MakeDirectory(*FPaths::GetPath(Path), true)
+        || !FFileHelper::SaveStringToFile(Output, *Staged, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
     {
-        const FString FilePath = GetArchiveFilePath();
-        IFileManager::Get().MakeDirectory(*FPaths::GetPath(FilePath), true);
-        FFileHelper::SaveStringToFile(Output, *FilePath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        UE_LOG(LogTemp, Warning, TEXT("无法写入星碑临时存档"));
+        return false;
     }
+    if (Files.FileExists(*Path) && !Files.Move(*Backup, *Path, true, false, false, true))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("无法备份星碑存档"));
+        return false;
+    }
+    if (!Files.Move(*Path, *Staged, false, false, false, true))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("无法更新星碑存档，保留上一版"));
+        if (Files.FileExists(*Backup))
+        {
+            Files.Move(*Path, *Backup, false, false, false, true);
+        }
+        return false;
+    }
+    return true;
 }
 
 void UArkSurveySubsystem::LoadArchiveFromDisk()
 {
-    FString Input;
-    if (!FFileHelper::LoadFileToString(Input, *GetArchiveFilePath()))
-    {
-        return;
-    }
     TSharedPtr<FJsonObject> Root;
-    TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Input);
-    if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+    const auto ReadArchive = [&Root](const FString& Path)
     {
-        return;
+        FString Input;
+        return FFileHelper::LoadFileToString(Input, *Path)
+            && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Input), Root) && Root.IsValid();
+    };
+    const FString Path = GetArchiveFilePath();
+    const FString Legacy = ArkSavePaths::Previous();
+    const auto ReadPair = [&ReadArchive](const FString& File)
+    {
+        return ReadArchive(File) || ReadArchive(File + TEXT(".bak"));
+    };
+    if (!ReadPair(Path))
+    {
+        // 仅在新目录尚无进度时回读旧存档，避免旧数据替换已经建立的新进度。
+        if (Legacy.IsEmpty() || IFileManager::Get().FileExists(*Path)
+            || IFileManager::Get().FileExists(*(Path + TEXT(".bak")))
+            || !ReadPair(Legacy / TEXT("StarStele/Archive.json"))) return;
+        UE_LOG(LogTemp,Display,TEXT("已读取旧版安卓星碑，后续进度写入应用专属目录"));
     }
 
+    Root->TryGetNumberField(TEXT("last_sequence"), LastSequence);
     double SavedResPreset = 0.0;
     Root->TryGetBoolField(TEXT("saturn_ring_discovered"), bSaturnRingDiscovered);
     if (Root->TryGetNumberField(TEXT("resolution_preset"), SavedResPreset))
@@ -610,6 +778,24 @@ void UArkSurveySubsystem::LoadArchiveFromDisk()
             const TSharedPtr<FJsonObject> Obj = Val->AsObject();
             if (!Obj.IsValid()) continue;
             FArkPhotoReplayRecord R;
+            if (Obj->TryGetStringField(TEXT("photo_id"), R.PhotoId))
+            {
+                FGuid Id;
+                if (!FGuid::ParseExact(R.PhotoId, EGuidFormats::Digits, Id)
+                    || !Obj->TryGetNumberField(TEXT("sequence"), R.Sequence) || R.Sequence <= 0
+                    || !Obj->TryGetStringField(TEXT("image"), R.ImageName) || R.ImageName != PhotoName(R))
+                {
+                    continue;
+                }
+                LastSequence = FMath::Max(LastSequence, R.Sequence);
+                // 若恰在星碑提交和发布图片之间退出，恢复同一编号的临时图。
+                if (!IFileManager::Get().FileExists(*PhotoPath(R, false))
+                    && !(HasCompletePng(PhotoPath(R, true)) && RenamePhoto(R))
+                    && (Legacy.IsEmpty() || !IFileManager::Get().FileExists(*(Legacy / TEXT("Screenshots") / R.ImageName))))
+                {
+                    continue;
+                }
+            }
             Obj->TryGetStringField(TEXT("map"), R.SectorMapPath);
             Obj->TryGetStringField(TEXT("label"), R.SectorLabel);
             Obj->TryGetStringField(TEXT("time"), R.TimestampText);
@@ -637,6 +823,11 @@ void UArkSurveySubsystem::LoadArchiveFromDisk()
                 && Obj->TryGetNumberField(TEXT("ship_z"), R.TourShipLocation.Z)
                 && Obj->TryGetNumberField(TEXT("ship_yaw"), R.TourShipYaw);
             PhotoArchive.Add(R);
+            if (PhotoArchive.Num() >= ReplayLimit)
+            {
+                break;
+            }
         }
     }
+    UE_LOG(LogTemp,Display,TEXT("星碑恢复完成，末次序号 %d，回放 %d 条"),LastSequence,PhotoArchive.Num());
 }

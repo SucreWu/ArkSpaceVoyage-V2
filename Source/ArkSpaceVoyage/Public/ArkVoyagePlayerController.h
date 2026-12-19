@@ -47,6 +47,8 @@ public:
     void SetHudCollapsed(bool bCollapseRibbon, bool bCollapseControls);
     UFUNCTION(BlueprintCallable, Category = "ArkHUD")
     void ActivateVoyageAction();
+    UFUNCTION(BlueprintCallable, Category = "ArkHUD")
+    void ToggleBoarding();
     UFUNCTION(BlueprintPure, Category = "ArkHUD")
     FString GetVoyageActionLabel() const;
     UFUNCTION(BlueprintCallable, Category = "ArkHUD")
@@ -60,11 +62,14 @@ private:
     void UnmountMobileHUD();
     void HandleDesktopFallbackInput();
     void SuspendForInterruption();
+    void InterruptPhoto();
     void PrepareForTravel();
     bool IsCurrentMap(const FString& MapPath) const;
     TOptional<EArkSolarBody> GetGuidedDestination() const;
 
+    FString PendingSectorPath;
     uint32 DrivingInputGeneration = 0;
+    TSharedPtr<struct FArkRouteStats> RouteStats;
     bool bBackKeyHandled = false;
     TSharedPtr<SArkVoyageHUDWidget> MobileHUDWidget;
     TSharedPtr<SWidget> ViewportWidgetWrapper;

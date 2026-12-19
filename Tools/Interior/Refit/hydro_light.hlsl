@@ -1,0 +1,44 @@
+// 输入均在线性空间，世界法线来自切线空间法线贴图，UV1 是离线遮蔽与顶灯可见度。
+float2 px = AtlasUV * 1024.0;
+float leaf = (1.0-step(752.0,px.x)) * (1.0-step(544.0,px.y));
+float lightStrip = step(944.0,px.y);
+float3 n = normalize(SurfaceWS.xyz);
+float3 v = normalize(EyeDir.xyz);
+float3 l = normalize(KeyWS.xyz);
+float3 refl = reflect(-v,n);
+float up = saturate(0.5+0.5*n.z);
+float ndl = dot(n,l);
+float rim = 1.0-saturate(dot(n,v));
+float fresnel = rim*rim*(0.29+0.71*rim);
+float rough = clamp(Packed.g,0.22,1.0);
+float polished = 1.0-rough;
+float metallic = saturate(Packed.b);
+float cavity = saturate(Packed.r) * lerp(0.39,1.0,saturate(Baked.x));
+float lamp = saturate(Baked.y);
+float cycle = saturate(Cycle);
+float3 c = saturate(Pigment.rgb);
+float3 sky = lerp(DownColor.xyz,UpColor.xyz,up);
+float3 base = (0.34+0.11*cycle) * sky;
+base += (0.25+0.18*cycle) * saturate(ndl) * float3(1.08,1.02,0.88);
+base += lamp * (0.26+0.12*cycle) * float3(1.04,1.02,0.85);
+// 叶面暖，叶背保留受光，迎光轮廓沿极窄边缘提亮。
+float back = saturate(-ndl);
+float ear = saturate(dot(-l,v)*0.5+0.5);
+float trans = leaf * (0.12+0.30*back)*(0.35+0.65*ear);
+float3 rgb = c * base * cavity * (1.0-0.44*metallic);
+rgb += leaf*c*(0.16+0.27*up+0.033*cycle)*cavity;
+rgb += trans * float3(0.70,0.89,0.20) * sqrt(max(c,0.0)) * (0.25+0.75*cavity);
+rgb += leaf * fresnel*c*float3(0.33,0.37,0.15);
+// 用固定光带模拟灯罩和冷色走道的反射，水位痕及接头只靠粗糙度收窄反光。
+float band = 1.0-smoothstep(0.013,0.078+0.23*rough,abs(refl.z-0.76));
+float guide = 1.0-smoothstep(0.024,0.07+0.14*rough,abs(refl.y+0.53));
+float spec = saturate(dot(refl,l));
+spec *= spec;
+spec *= spec;
+spec *= spec;
+float3 f0 = lerp(float3(0.043,0.046,0.051),c,metallic);
+float3 glint = (spec*spec*1.55+band*0.79)*float3(1.12,1.01,0.91)+guide*float3(0.32,0.60,0.72);
+rgb += (glint*polished*polished + (0.12+0.17*up)*metallic)*f0*cavity;
+rgb += (1.0-0.86*leaf)*fresnel*(0.024+0.11*polished)*float3(0.54,0.79,1.0)*cavity;
+float3 lampRGB = c*lerp(1.5,2.3,1.0-step(768.0,px.x))*(0.93+0.07*cycle);
+return lerp(rgb,lampRGB,lightStrip);

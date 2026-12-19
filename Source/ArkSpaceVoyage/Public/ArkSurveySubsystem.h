@@ -5,6 +5,26 @@
 #include "ArkVoyageTypes.h"
 #include "ArkSurveySubsystem.generated.h"
 
+class AArkCameraPawn;
+
+// 只在快门与截图完成之间保留。先完成取证判定，收到写盘结果后再展示拍摄反馈。
+struct FArkPhotoCapture
+{
+    FArkPhotoReplayRecord Record;
+    TWeakObjectPtr<AArkCameraPawn> Camera;
+    FString Message;
+    double RequestedAt = 0;
+    bool bSuccess = false;
+    float Duration = 0;
+
+    void SetMessage(FString Text, bool bPassed, float Seconds)
+    {
+        Message = MoveTemp(Text);
+        bSuccess = bPassed;
+        Duration = Seconds;
+    }
+};
+
 UCLASS()
 class ARKSPACEVOYAGE_API UArkSurveySubsystem : public UGameInstanceSubsystem
 {
@@ -12,10 +32,14 @@ class ARKSPACEVOYAGE_API UArkSurveySubsystem : public UGameInstanceSubsystem
 
 public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+    virtual void Deinitialize() override;
 
-    void RecordPhoto(const FArkPhotoReplayRecord& Record);
+    bool CanTakePhoto() const;
+    void RequestPhoto(FArkPhotoCapture&& Capture);
+    void InterruptPhoto();
     const TArray<FArkPhotoReplayRecord>& GetArchive() const { return PhotoArchive; }
 
+    // 以下取证标记只修改本次拍摄的进度，截图完成或中断时统一存档。
     void MarkSectorCompleted(EArkSectorKind Sector);
     bool IsSectorCompleted(EArkSectorKind Sector) const;
     int32 GetCompletedSectorCount() const { return CompletedSectors.Num(); }
@@ -72,10 +96,14 @@ public:
     static FString GetExtragalacticBodyFact(EArkExtragalacticBody Body);
 
 private:
-    void SaveArchiveToDisk() const;
+    void OnScreenshotProcessed();
+    void FinishPhoto(bool bInterrupted);
+    bool SaveArchiveToDisk() const;
     void LoadArchiveFromDisk();
     FString GetArchiveFilePath() const;
 
+    TOptional<FArkPhotoCapture> PendingPhoto;
+    int32 LastSequence = 0;
     TArray<FArkPhotoReplayRecord> PhotoArchive;
     TSet<EArkSectorKind> CompletedSectors;
     TSet<EArkSolarBody> PhotographedSolarBodies;
